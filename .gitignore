@@ -1,0 +1,4 @@
+/nest
+*.exe
+*.zip
+/dist/

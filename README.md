@@ -1,0 +1,44 @@
+# nest
+
+**An encrypted playground for a few people who know each other.** Somebody opens a nest, hands out keys, and when the host leaves it was never there. Part of the BAWK Collective.
+
+*Dansk: En krypteret legeplads for folk, der kender hinanden. Programmet taler dansk.*
+
+> **0.1.0, first egg.** Rooms, keys, the door and chat. No file sharing yet. Made for friends and family. **Nobody outside the project has reviewed the security, so do not trust it with anything dangerous.**
+
+## An evening
+
+1. **Host:** turn on a VPN with port forwarding (tested idea: ProtonVPN), start `nest`, choose 2, type the port number.
+2. `/key Lars` gives one long string. Send it to Lars somewhere safe.
+3. **Lars:** any VPN, start `nest`, choose 1, paste the key. Name, vhost, *who do you know here?*, and a word of his own.
+4. The host sees the answer and says `/yes`, `/no` or `/ask what did we eat last time?`
+5. `/quit` as host: poof, for everybody.
+
+A key works for one person for as long as the nest lives. Key + word lets them back in if their line drops.
+
+## What it does
+
+- Refuses to start without a VPN adapter, and sends everything from that adapter's address
+- TLS 1.3 from Go's standard library; the key holds the fingerprint of the host's door, so a false host is caught before anything is sent
+- Whoever finds the port without a key gets silence
+- Guests see each other's vhost, never an address
+- Writes no files: no logs, no settings, no history. The window is cleared at the end
+
+## What it does not do
+
+- **The host can read everything.** All traffic passes through the host's program. The host also sees the addresses guests come from (their VPN's, if they use one).
+- Anybody inside can take a screenshot.
+- Windows may leave traces of its own (page file, hibernation, Prefetch, clipboard history). Run it in Windows Sandbox if that matters.
+- The network can see that you use *something* encrypted, when and how much.
+- When the host gets a new VPN address or port, the old keys are dead.
+- IPv4 only.
+
+## Next eggs
+
+Shared folders (`bacon.man/stuff`), things on `.nest` addresses, eggs that stay when you go, moving to a new host, Tor.
+
+## Build and test
+
+`go build ./cmd/nest` and `go test ./internal/...`. Only dependency: Go's own `x/term` and `x/sys`, included in `third_party/` (BSD-3-Clause). For test servers without a VPN: `nest -uden-vpn`, which shows the machine's real address to the others.
+
+GPLv3.
