@@ -1,13 +1,13 @@
 # Ideas, held up against the code
 
-From the owner's brainstorm with Codex (2026-12-29), reviewed against 0.1.0. Not a promise, not a deadline.
+From the owner's brainstorm with Codex (2026-12-29), reviewed against the code, updated for 0.2.0. Not a promise, not a deadline.
 
 | Idea | Now | Verdict |
 |---|---|---|
 | The Nest Door | Key, proof, host's yes, lock to one person, key + word to return, take back | **Mostly there.** Missing: expiry, somebody other than the host opening |
 | The Invisible Door | Silence without a key, no names before admission | **There.** Missing: a limit per address (only a total limit today) |
-| The Host Is Not God | The host reads everything | **Next.** See below |
-| Shared Stuff | – | **After that.** Read only first, one folder at a time |
+| The Host Is Not God | Whispers are sealed, nobody can be impersonated | **There in 0.2.0.** See below |
+| Shared Stuff | – | **Next.** Read only first, one folder at a time |
 | The Living Nest | The nest dies with the host | **Third.** Much easier once the host is only a postman |
 | A Private Little Internet | Vhosts are only names | Later, on top of sharing |
 | Distributed Trust, secret sharing | – | **Probably not needed.** See below |
@@ -22,7 +22,10 @@ Every pair of guests opens an ordinary TLS 1.3 connection to each other *through
 
 - No new cryptography, and no group key to rotate: whoever leaves is simply not written to any more.
 - Sixteen people is at most 120 pairs. For chat that is nothing. Big files to everybody would cost more.
-- **The hole:** the host introduces people to each other, so a *lying* host could sit in the middle. A *curious* one could not. Against the first: both screens show the same few words, and people read them aloud to each other.
+- Everybody has a key of their own for as long as their program stays in the nest, so a new host cannot come up with a false Lars. A changed key is announced to all.
+- **The hole:** the host introduces people to each other, so a *lying* host could sit in the middle. A *curious* one could not. Against the first: words made from each one's own key, read aloud.
+- Six words, not four. With four, a false host could try keys on an ordinary computer until the words fitted. Six is 48 bits, and there is one evening to do it in.
+- The host is also a person in the room, so talk to everybody is not hidden from the host. That is not a flaw in the envelopes; it is what being in the room means.
 
 ## Why no secret sharing
 
@@ -30,7 +33,23 @@ It protects a secret that must survive. If the host only carries envelopes and e
 
 ## Two hosts at once
 
-The longest-staying guest who can be reached from outside takes over. If the line breaks down the middle, only the side with more than half goes on. In a nest of two that means poof, and that is fine.
+Codex's point: twenty seconds without a line must not make three people think they are all the host.
+
+- First everybody tries the old host for a minute.
+- Then the longest-staying guest who can be reached from outside asks for votes. Everybody signs one vote per round with their own key.
+- A new host must show signed votes from more than half of the last list everybody agreed on. No proof, no host.
+- An old host that comes back and sees a newer round becomes a guest.
+- In a nest of two nobody can be more than half: it stops and waits until they find each other again.
+
+**Something neither of us had said:** to be reachable, a possible new host must give the others its VPN address and port *beforehand*. So only those who say yes to it can be next, and the program must tell them what it shows.
+
+## The guestbook
+
+*A nest must be able to die without the friendship doing so.* A small sealed file you may choose to take home.
+
+- It would be the first thing nest ever writes to the disk. So only on a command, never by itself.
+- It says who your friends are. That is the most sensitive thing in the whole nest.
+- Names alone are no use, since anybody can call themselves Lars. To know him again, he needs a lasting key that vouches for tonight's new one. That key also ties his evenings together, so it must be his own choice.
 
 ## The VPN
 

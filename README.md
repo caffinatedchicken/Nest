@@ -4,7 +4,7 @@
 
 *Dansk: En krypteret legeplads for folk, der kender hinanden. Programmet taler dansk.*
 
-> **0.1.0, first egg.** Rooms, keys, the door and chat. No file sharing yet. Made for friends and family. **Nobody outside the project has reviewed the security, so do not trust it with anything dangerous.**
+> **0.2.0.** Rooms, keys, the door, chat and whispers. No file sharing yet. Made for friends and family. **Nobody outside the project has reviewed the security, so do not trust it with anything dangerous.**
 
 ## An evening
 
@@ -22,11 +22,16 @@ A key works for one person for as long as the nest lives. Key + word lets them b
 - TLS 1.3 from Go's standard library; the key holds the fingerprint of the host's door, so a false host is caught before anything is sent
 - Whoever finds the port without a key gets silence
 - Guests see each other's vhost, never an address
+- **The host is a postman.** Every pair of guests has its own TLS 1.3 line, carried through the host. `/whisper mette ...` cannot be read by the host, and the host cannot say anything in another's name
+- `/words mette` shows six words for each of you. Read them aloud on the phone: if they match, nobody is in between
+- If somebody comes back with a new key, everybody is told
 - Writes no files: no logs, no settings, no history. The window is cleared at the end
 
 ## What it does not do
 
-- **The host can read everything.** All traffic passes through the host's program. The host also sees the addresses guests come from (their VPN's, if they use one).
+- **The host is in the room**, so what is said to everybody is also said to the host. The host sees who whispers to whom, when and how much, but not what.
+- The host introduces guests to each other, so a host that *lies* could sit in between until somebody compares words.
+- The host sees the addresses guests come from (their VPN's, if they use one).
 - Anybody inside can take a screenshot.
 - Windows may leave traces of its own (page file, hibernation, Prefetch, clipboard history). Run it in Windows Sandbox if that matters.
 - The network can see that you use *something* encrypted, when and how much.

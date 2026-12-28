@@ -65,7 +65,7 @@ func (r *rig) event(kind string) Event {
 
 func (r *rig) knock(v invite.Invite, name, word string) *Guest {
 	r.t.Helper()
-	g, err := Hello{Name: name, Vhost: "waffle.sheriff", Knows: "the bacon guy", Word: word}.Knock(context.Background(), road.Open{}, v)
+	g, err := (&Hello{Name: name, Vhost: "waffle.sheriff", Knows: "the bacon guy", Word: word}).Knock(context.Background(), road.Open{}, v)
 	if err != nil {
 		r.t.Fatal(err)
 	}
@@ -117,7 +117,7 @@ func TestEvening(t *testing.T) {
 	if m := next(t, g, "ask"); m.Text != "what did we eat?" {
 		t.Fatal(m)
 	}
-	g.Send("answer", "tacos")
+	g.Answer("tacos")
 	if e := r.event("answer"); e.Text != "tacos" {
 		t.Fatal(e)
 	}
@@ -135,7 +135,7 @@ func TestEvening(t *testing.T) {
 	if m := next(t, g, "join"); !strings.HasPrefix(m.From, "SOGGY2@") {
 		t.Fatal("two people with one name: ", m.From)
 	}
-	g.Send("say", "hello")
+	g.Say("say", "hello")
 	if m := next(t, b, "say"); m.From != "soggy" || m.Text != "hello" {
 		t.Fatal(m)
 	}
@@ -144,6 +144,9 @@ func TestEvening(t *testing.T) {
 	next(t, b, "say")
 	b.Leave()
 	next(t, g, "part")
+	if _, err := g.Whisper("SOGGY2", "x"); err == nil {
+		t.Fatal("whispered to somebody who left")
+	}
 	r.h.Poof()
 	next(t, g, "poof")
 }
@@ -176,7 +179,7 @@ func TestComingBack(t *testing.T) {
 	next(t, thief, "wait", "in")
 	r.h.Answer(0, false)
 	next(t, thief, "no", "in")
-	g2.Send("say", "still here")
+	g2.Say("say", "still here")
 	r.event("say")
 	// Even the right word needs the host now.
 	next(t, r.knock(v, "soggy", "pizza"), "wait", "in")
@@ -205,7 +208,7 @@ func TestNoKillsKey(t *testing.T) {
 	r.event("knock")
 	r.h.Answer(0, false)
 	next(t, g, "no", "in")
-	if _, err := (Hello{Name: "x", Vhost: "a.b", Word: "pizza"}).Knock(context.Background(), road.Open{}, v); err == nil {
+	if _, err := (&Hello{Name: "x", Vhost: "a.b", Word: "pizza"}).Knock(context.Background(), road.Open{}, v); err == nil {
 		t.Fatal("a refused key still opens")
 	}
 }
@@ -217,7 +220,7 @@ func TestKick(t *testing.T) {
 		t.Fatal("kick")
 	}
 	next(t, g, "out")
-	if _, err := (Hello{Name: "soggy", Vhost: "a.b", Word: "pizza"}).Knock(context.Background(), road.Open{}, v); err == nil {
+	if _, err := (&Hello{Name: "soggy", Vhost: "a.b", Word: "pizza"}).Knock(context.Background(), road.Open{}, v); err == nil {
 		t.Fatal("a dead key still opens")
 	}
 }
@@ -262,7 +265,7 @@ func TestFalseDoor(t *testing.T) {
 	fake.h.keys[0].secret = v.Secret // the worst case: it even knows the secret
 	fake.h.mu.Unlock()
 	v.Addr = fake.h.addr
-	_, err := Hello{Name: "soggy", Vhost: "a.b", Knows: "k", Word: "pizza"}.Knock(context.Background(), road.Open{}, v)
+	_, err := (&Hello{Name: "soggy", Vhost: "a.b", Knows: "k", Word: "pizza"}).Knock(context.Background(), road.Open{}, v)
 	if err == nil || !strings.Contains(err.Error(), ErrWrongDoor.Error()) {
 		t.Fatal("walked through a false door:", err)
 	}
@@ -277,11 +280,12 @@ func TestScreenTricks(t *testing.T) {
 	r := open(t)
 	a, _ := r.letIn("A", "aa", "pizza")
 	b, _ := r.letIn("B", "bb", "pizza")
-	a.Send("say", "\x1b[2J\x1b]0;hi\x07 red\u202Egnp.exe\u200b\r\nline")
+	next(t, a, "join")
+	a.Say("say", "\x1b[2J\x1b]0;hi\x07 red\u202Egnp.exe\u200b\r\nline")
 	if m := next(t, b, "say"); m.Text != "[2J]0;hi redgnp.exe line" {
 		t.Fatalf("%q", m.Text)
 	}
-	a.Send("say", strings.Repeat("<", 9000))
+	a.Say("say", strings.Repeat("<", 9000))
 	if m := next(t, b, "say"); len(m.Text) != maxText {
 		t.Fatal(len(m.Text))
 	}
@@ -316,7 +320,7 @@ func TestFullHouseAndRace(t *testing.T) {
 		t.Fatal(n)
 	}
 	for _, g := range gs {
-		go g.Send("say", "all at once")
+		go g.Say("say", "all at once")
 	}
 	for i := 0; i < maxGuests; i++ {
 		r.event("say")
@@ -384,4 +388,13 @@ func TestRoad(t *testing.T) {
 	if _, err := (road.VPN{Adapter: "gone0"}).Listen(4444); err != road.ErrNoVPN {
 		t.Fatal(err)
 	}
+}
+
+func knockAs(t *testing.T, r *rig, hi *Hello, v invite.Invite) *Guest {
+	t.Helper()
+	g, err := hi.Knock(context.Background(), road.Open{}, v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return g
 }

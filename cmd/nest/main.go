@@ -20,10 +20,10 @@ import (
 	"golang.org/x/term"
 )
 
-const version = "0.1.0"
+const version = "0.2.0"
 
 const (
-	dim, bold, green, yellow, red, cyan, off = "\x1b[90m", "\x1b[1m", "\x1b[32m", "\x1b[33m", "\x1b[31m", "\x1b[36m", "\x1b[0m"
+	dim, bold, green, yellow, red, cyan, pink, off = "\x1b[90m", "\x1b[1m", "\x1b[32m", "\x1b[33m", "\x1b[31m", "\x1b[36m", "\x1b[35m", "\x1b[0m"
 )
 
 type app struct {
@@ -156,7 +156,37 @@ func (a *app) chat(kind, from, text string) {
 		a.put(dim + time.Now().Format("15:04 ") + off + cyan + "<" + from + "> " + off + text)
 	case "me":
 		a.put(dim + time.Now().Format("15:04 ") + off + yellow + "* " + from + " " + text + off)
+	case "whisper", "whisperd":
+		a.put(dim + time.Now().Format("15:04 ") + off + pink + fmt.Sprintf(a.w[kind], from, text) + off)
 	}
+}
+
+// either handles /hvisk and /ord, which are the same for host and guest.
+func (a *app) either(cmd, rest string, whisper func(string, string) (string, error), words func(string) (string, string, error)) bool {
+	name, text, _ := strings.Cut(rest, " ")
+	switch cmd {
+	case "/hvisk", "/whisper", "/w", "/msg":
+		if text = strings.TrimSpace(text); text == "" {
+			return false
+		}
+		if t, err := whisper(name, text); err != nil {
+			a.say(yellow, "nobody")
+		} else {
+			a.chat("whisperd", name, t)
+		}
+	case "/ord", "/words":
+		if name == "" {
+			return false
+		}
+		if mine, theirs, err := words(name); err != nil {
+			a.say(yellow, "nobody")
+		} else {
+			a.say(cyan, "words", mine, name, theirs)
+		}
+	default:
+		return false
+	}
+	return true
 }
 
 func command(s string) (cmd, rest string) {
@@ -274,20 +304,19 @@ func (a *app) talk(g *room.Guest, lines chan string, quit chan error, been *bool
 				a.say(dim, "bye")
 				return true, io.EOF
 			case waiting:
-				g.Send("answer", s)
+				g.Answer(s)
 			case cmd == "/hvem" || cmd == "/who":
-				g.Send("who", "")
+				g.AskWho()
 			case cmd == "/me" && rest != "":
-				g.Send("me", rest)
-				a.chat("me", me, room.Clean(rest, 2000))
+				a.chat("me", me, g.Say("me", rest))
+			case a.either(cmd, rest, g.Whisper, g.Words):
 			case strings.HasPrefix(cmd, "/"):
 				if cmd != "/hjælp" && cmd != "/help" {
 					a.say(yellow, "unknown")
 				}
 				a.say(dim, "ghelp")
 			default:
-				g.Send("say", s)
-				a.chat("say", me, room.Clean(s, 2000))
+				a.chat("say", me, g.Say("say", s))
 			}
 		case m, ok := <-g.In:
 			if !ok {
@@ -310,7 +339,11 @@ func (a *app) talk(g *room.Guest, lines chan string, quit chan error, been *bool
 				a.say(dim, "ghelp")
 			case "who":
 				a.say(dim, "who", strings.Join(m.List, "  "))
-			case "say", "me":
+			case "newkey":
+				a.say(red, "newkey", m.From, m.Text)
+			case "nopair":
+				a.say(red, "nopair", m.From)
+			case "say", "me", "whisper":
 				a.chat(m.T, m.From, m.Text)
 			case "join", "part":
 				a.say(dim, m.T, m.From)
@@ -449,6 +482,9 @@ func (a *app) order(nest *room.Host, me, s string) bool {
 	case "/slut", "/quit":
 		return true
 	default:
+		if a.either(cmd, rest, nest.Whisper, nest.Words) {
+			break
+		}
 		if strings.HasPrefix(cmd, "/") {
 			if cmd != "/hjælp" && cmd != "/help" {
 				a.say(yellow, "unknown")
@@ -482,6 +518,10 @@ func (a *app) event(e room.Event) {
 		a.say(red, "hbad", e.Who)
 	case "join", "back", "part":
 		a.say(dim, e.Kind, e.Who)
+		if e.Kind == "back" && !e.Same {
+			name, _, _ := strings.Cut(e.Who, "@")
+			a.say(red, "newkey", name, e.Text)
+		}
 	default:
 		a.chat(e.Kind, e.Who, e.Text)
 	}

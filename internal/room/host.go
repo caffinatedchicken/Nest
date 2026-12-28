@@ -1,6 +1,7 @@
 package room
 
 import (
+	"bytes"
 	"crypto/hmac"
 	"crypto/pbkdf2"
 	"crypto/rand"
@@ -34,6 +35,8 @@ type key struct {
 	fails   int
 	salt    [16]byte
 	word    []byte
+	id      string // what the others call them on envelopes
+	fp      []byte // of the key they came with
 	name    string // as they were let in
 	vhost   string
 	guest   *guest
@@ -56,11 +59,15 @@ type Knock struct {
 	l                  *link
 }
 
+// Event kinds from the host: say and me are what guests said to everybody,
+// the host included. Whispers between guests never get here.
+
 // Event is something for the host's screen.
 type Event struct {
 	Kind string // knock, answer, gone, join, part, say, me, back, badword
 	Who  string
 	Text string
+	Same bool // the key is the one they had before
 	K    *Knock
 }
 
@@ -105,7 +112,7 @@ func Open(ln net.Listener, addr netip.AddrPort, name, vhost string, event func(E
 
 // NewKey makes a key for one person. note is only for the host's eyes.
 func (h *Host) NewKey(note string) (string, error) {
-	k := &key{note: note}
+	k := &key{note: note, id: rand.Text()[:8]}
 	rand.Read(k.secret[:])
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -159,7 +166,7 @@ func (h *Host) meet(c net.Conn) {
 		return
 	}
 	m.Name, m.Vhost, m.Knows = Clean(m.Name, 16), Clean(m.Vhost, 32), Clean(m.Knows, 120)
-	if !GoodName(m.Name) || !GoodVhost(m.Vhost) || len(m.Word) < 1 || len(m.Word) > 200 {
+	if !GoodName(m.Name) || !GoodVhost(m.Vhost) || len(m.Word) < 1 || len(m.Word) > 200 || len(m.FP) != 32 {
 		return
 	}
 	in, again := h.recognise(k, l, m.Word)
@@ -342,7 +349,7 @@ func (h *Host) freeName(want string) string {
 	}
 }
 
-func (h *Host) stay(k *key, l *link, _ Msg, back bool) {
+func (h *Host) stay(k *key, l *link, hello Msg, back bool) {
 	g := &guest{l: l, k: k}
 	h.mu.Lock()
 	if h.closed || k.revoked {
@@ -354,18 +361,33 @@ func (h *Host) stay(k *key, l *link, _ Msg, back bool) {
 	if old != nil {
 		old.l.close() // the same person came back before we noticed they left
 	}
-	l.send(Msg{T: "in", Name: k.name, Text: k.handle(), List: h.who()})
+	same := bytes.Equal(k.fp, hello.FP)
+	k.fp = hello.FP
 	who := k.handle()
-	h.mu.Unlock()
-	if old == nil {
-		h.others(k, Msg{T: "join", From: who})
-		kind := "join"
-		if back {
-			kind = "back"
+	// One step, so of two who come at the same time exactly one is told
+	// about the other as somebody already here.
+	in := Msg{T: "in", Name: k.name, Text: who, List: h.who()}
+	quietly := ""
+	if old != nil {
+		quietly = "again"
+	}
+	for _, o := range h.keys {
+		if o != k && o.guest != nil {
+			in.Who = append(in.Who, o.person())
+			o.guest.l.send(Msg{T: "join", From: who, Text: quietly, Who: []Person{k.person()}})
 		}
-		h.tell(Event{Kind: kind, Who: who})
+	}
+	l.send(in)
+	h.mu.Unlock()
+	if back {
+		if old == nil || !same {
+			h.tell(Event{Kind: "back", Who: who, Same: same, Text: Words(k.fp)})
+		}
+	} else {
+		h.tell(Event{Kind: "join", Who: who, Text: Words(k.fp)})
 	}
 	budget, last := 10.0, time.Now()
+	envelopes := 600.0
 	for {
 		m, err := l.read(quiet)
 		if err != nil {
@@ -373,14 +395,21 @@ func (h *Host) stay(k *key, l *link, _ Msg, back bool) {
 		}
 		now := time.Now()
 		budget = min(10, budget+now.Sub(last).Seconds()*2)
+		envelopes = min(600, envelopes+now.Sub(last).Seconds()*100)
 		last = now
+		if m.T == "x" {
+			if envelopes--; envelopes < 0 {
+				time.Sleep(50 * time.Millisecond)
+			}
+			h.carry(k, m)
+			continue
+		}
 		if budget--; budget < 0 {
 			time.Sleep(500 * time.Millisecond) // shouting only makes you slower
 		}
 		switch m.T {
-		case "say", "me":
+		case "say", "me", "whisper":
 			if t := Clean(m.Text, maxText); t != "" {
-				h.others(k, Msg{T: m.T, From: k.name, Text: t})
 				h.tell(Event{Kind: m.T, Who: k.name, Text: t})
 			}
 		case "who":
@@ -403,12 +432,64 @@ func (h *Host) stay(k *key, l *link, _ Msg, back bool) {
 	}
 	h.mu.Unlock()
 	if left {
-		h.others(k, Msg{T: "part", From: who})
+		h.others(k, Msg{T: "part", From: who, To: k.id})
 		h.tell(Event{Kind: "part", Who: who})
 	}
 }
 
 func (k *key) handle() string { return k.name + "@" + k.vhost + "~" + tail(k.secret) }
+
+func (k *key) person() Person {
+	return Person{ID: k.id, Name: k.name, Handle: k.handle(), FP: k.fp}
+}
+
+// carry is the postman. He sees who writes to whom, when and how much.
+func (h *Host) carry(from *key, m Msg) {
+	if len(m.Data) > envelopeSize || len(m.Conv) != 8 {
+		return
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for _, k := range h.keys {
+		if k.id == m.To && k != from && k.guest != nil {
+			k.guest.l.send(Msg{T: "x", To: from.id, Conv: m.Conv, Data: m.Data})
+		}
+	}
+}
+
+// find gives the key of somebody inside. Call with mu held.
+func (h *Host) find(name string) *key {
+	for _, k := range h.keys {
+		if k.guest != nil && strings.EqualFold(k.name, name) {
+			return k
+		}
+	}
+	return nil
+}
+
+// Whisper says something to one guest.
+func (h *Host) Whisper(name, text string) (string, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	k := h.find(name)
+	if k == nil {
+		return "", ErrNoSuch
+	}
+	text = Clean(text, maxText)
+	k.guest.l.send(Msg{T: "whisper", From: h.name, Text: text})
+	return text, nil
+}
+
+// Words gives the host's own words and those of one guest.
+func (h *Host) Words(name string) (mine, theirs string, err error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	k := h.find(name)
+	if k == nil {
+		return "", "", ErrNoSuch
+	}
+	return Words(h.door[:]), Words(k.fp), nil
+}
 
 // who lists everybody inside. Call with mu held.
 func (h *Host) who() []string {

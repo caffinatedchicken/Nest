@@ -40,6 +40,12 @@ type Msg struct {
 	Knows string   `json:"k,omitempty"`
 	Word  string   `json:"w,omitempty"`
 	List  []string `json:"l,omitempty"`
+	FP    []byte   `json:"p,omitempty"`
+	Who   []Person `json:"i,omitempty"`
+	// An envelope between two guests. The host reads To and nothing else.
+	To   string `json:"o,omitempty"`
+	Conv []byte `json:"c,omitempty"`
+	Data []byte `json:"d,omitempty"`
 }
 
 // The knock comes before TLS: 16 random bytes and proof of knowing a key.
@@ -52,7 +58,7 @@ func knock(secret [16]byte) []byte {
 
 func proof(secret [16]byte, nonce []byte) []byte {
 	m := hmac.New(sha256.New, secret[:])
-	m.Write([]byte("nest knock 1"))
+	m.Write([]byte("nest knock 2"))
 	m.Write(nonce)
 	return m.Sum(nil)[:16]
 }
@@ -74,7 +80,7 @@ func newDoor() (*tls.Config, [16]byte, error) {
 		return nil, fp, err
 	}
 	return &tls.Config{MinVersion: tls.VersionTLS13, SessionTicketsDisabled: true,
-		Certificates: []tls.Certificate{{Certificate: [][]byte{der}, PrivateKey: priv}}}, fingerprint(leaf), nil
+		Certificates: []tls.Certificate{{Certificate: [][]byte{der}, PrivateKey: priv, Leaf: leaf}}}, fingerprint(leaf), nil
 }
 
 func fingerprint(c *x509.Certificate) (fp [16]byte) {
@@ -110,7 +116,7 @@ type link struct {
 }
 
 func newLink(c net.Conn) *link {
-	l := &link{c: c, r: bufio.NewReaderSize(c, maxLine), out: make(chan Msg, 64), done: make(chan struct{})}
+	l := &link{c: c, r: bufio.NewReaderSize(c, maxLine), out: make(chan Msg, 1024), done: make(chan struct{})}
 	go func() {
 		defer l.c.Close()
 		put := func(m Msg) bool {
