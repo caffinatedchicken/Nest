@@ -3,7 +3,7 @@ package main
 type words map[string]string
 
 var da = words{
-	"tag":      "En krypteret legeplads. Når den sidste går, har den aldrig været der.",
+	"tag":      "En krypteret legeplads. Når værten går, har den aldrig været der.",
 	"menu":     "  1  Gå ind i en rede (du har fået en nøgle)\n  2  Byg en rede\n  0  Hjem igen\n  (type en for English)",
 	"pick":     "vælg> ",
 	"novpn":    "Ingen VPN fundet. Nesten åbner ikke uden, for så kan de andre se din rigtige adresse.\nTænd din VPN og prøv igen. Hedder dit VPN-kort noget usædvanligt, så start med: nest -adapter \"navnet\"",
@@ -67,7 +67,7 @@ var da = words{
 }
 
 var en = words{
-	"tag":      "An encrypted playground. When the last one leaves, it was never there.",
+	"tag":      "An encrypted playground. When the host leaves, it was never there.",
 	"menu":     "  1  Enter a nest (you were given a key)\n  2  Build a nest\n  0  Go home\n  (skriv da for dansk)",
 	"pick":     "pick> ",
 	"novpn":    "No VPN found. The nest will not open without one, because the others could see your real address.\nTurn on your VPN and try again. If its adapter has an unusual name, start with: nest -adapter \"the name\"",

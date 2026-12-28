@@ -35,7 +35,7 @@ A key works for one person for as long as the nest lives. Key + word lets them b
 
 ## Next eggs
 
-Shared folders (`bacon.man/stuff`), things on `.nest` addresses, eggs that stay when you go, moving to a new host, Tor.
+Shared folders (`bacon.man/stuff`), things on `.nest` addresses, eggs that stay when you go, moving to a new host, Tor. More in [docs/IDEAS.md](docs/IDEAS.md).
 
 ## Build and test
 
