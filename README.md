@@ -1,11 +1,11 @@
-# nest 0.2.0
+# nest 0.2.1
 
 Ready to run. Not signed. Source and explanation: the [main branch](https://github.com/caffinatedchicken/Nest).
 
 Linux server (x86-64):
 
 ```
-wget https://github.com/caffinatedchicken/Nest/raw/downloads/nest-linux
+wget -O nest-linux https://github.com/caffinatedchicken/Nest/raw/downloads/nest-linux
 chmod +x nest-linux
 ./nest-linux -uden-vpn
 ```
