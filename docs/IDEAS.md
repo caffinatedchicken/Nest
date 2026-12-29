@@ -82,6 +82,9 @@ The owner's idea and name (2026-12-29): one plays, the others sit back and liste
 - `/wish 7` puts something from anybody's shelf in front of the DJ, who may say no.
 - `/dj mette` hands over the headphones. If the DJ leaves, the queue plays on.
 - **Jukebox**, the owner's picture of it: the host has a player running, and everybody searches and adds to the queue, from their own shelves or anybody's. With a DJ, wishes wait for a yes; without one, they go straight in, one from each person in turn.
+- **The host is the master**: skip, clear one person's tracks, hand over the controls, and a longest length. Anything longer waits for the host's yes.
+- **BAWK FM as the voice between tracks.** The simplest way that keeps every app on its own feet: BAWK FM puts finished clips in a folder, and the jukebox plays one every few tracks. nest needs to know nothing about how they were made. Only clips made for guests: the private ones about parcels and calendars stay at home.
+- **MANTRA as the player**, if it one day can open an address on the same computer. That is a wish to its own maker, not something to build from here.
 - Whoever leaves takes their tracks along. The queue greys them out and goes on.
 - **Talking with a headset** belongs to the evening, but it is a big thing of its own: sound in and out, a codec, echo, and the music must duck when somebody speaks.
 - The next track is fetched while this one plays, so there is no gap.
