@@ -52,6 +52,19 @@ The owner's sketch (2026-12-29), with a piece of CluckingFiles in it:
   *.*                chat n stuff n what ever    abba on pan flute - argh! (live)
 ```
 
+- The left pane is **one tree** with the people as its roots, not two panes as in CluckingFiles. You always see whose folder you are in and how you got there:
+
+```
+▾ lars
+    ▸ music
+    ▾ films
+        ▸ old stuff
+        ▾ winter
+            sick sledding video.mkv
+▸ mette
+```
+
+- A branch is fetched when it is opened, never before. Open branches stay open for the evening. Somebody who leaves takes their branch along.
 - A real Windows window with three panes. The terminal stays, for servers and for those who like it.
 - The engine is the same: `internal/room` does not know what a screen is.
 - **Play without taking home.** Files are already fetched piece by piece from anywhere in the file, so a player can ask for the piece it needs, and nothing lands on the disk. First step: `/play NO` gives a player on the same computer an address that only works from there, and only until the nest is gone.
