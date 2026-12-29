@@ -209,6 +209,6 @@ func (g *Guest) Leave() {
 		g.l.send(Msg{T: "bye"})
 		g.l.close()
 		close(g.stop)
-		time.Sleep(200 * time.Millisecond)
+		time.Sleep(400 * time.Millisecond)
 	})
 }

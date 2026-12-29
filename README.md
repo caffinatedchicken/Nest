@@ -4,7 +4,7 @@
 
 *Dansk: En krypteret legeplads for folk, der kender hinanden. Programmet taler dansk.*
 
-> **0.2.0.** Rooms, keys, the door, chat and whispers. No file sharing yet. Made for friends and family. **Nobody outside the project has reviewed the security, so do not trust it with anything dangerous.**
+> **0.2.1.** Rooms, keys, the door, chat and whispers. No file sharing yet. Made for friends and family. **Nobody outside the project has reviewed the security, so do not trust it with anything dangerous.**
 
 ## An evening
 

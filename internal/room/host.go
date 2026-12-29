@@ -608,6 +608,10 @@ func (h *Host) Taken(note string) bool {
 // Poof ends the nest for everybody.
 func (h *Host) Poof() {
 	h.mu.Lock()
+	if h.closed {
+		h.mu.Unlock()
+		return
+	}
 	h.closed = true
 	h.ln.Close()
 	for _, k := range h.keys {
@@ -623,5 +627,5 @@ func (h *Host) Poof() {
 		w.l.close()
 	}
 	h.mu.Unlock()
-	time.Sleep(300 * time.Millisecond) // let the last words out
+	time.Sleep(600 * time.Millisecond) // let the last words out
 }

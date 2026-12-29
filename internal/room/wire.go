@@ -140,6 +140,12 @@ func newLink(c net.Conn) *link {
 							return
 						}
 					default:
+						// Hang up gently: closing at once could throw away
+						// words that are still on their way.
+						if t, ok := l.c.(*tls.Conn); ok {
+							t.CloseWrite()
+							time.Sleep(300 * time.Millisecond)
+						}
 						return
 					}
 				}

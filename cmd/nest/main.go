@@ -10,8 +10,11 @@ import (
 	"io"
 	"net/netip"
 	"os"
+	"os/signal"
 	"strconv"
 	"strings"
+	"sync"
+	"syscall"
 	"time"
 
 	"github.com/caffinatedchicken/nest/internal/invite"
@@ -20,13 +23,15 @@ import (
 	"golang.org/x/term"
 )
 
-const version = "0.2.0"
+const version = "0.2.1"
 
 const (
 	dim, bold, green, yellow, red, cyan, pink, off = "\x1b[90m", "\x1b[1m", "\x1b[32m", "\x1b[33m", "\x1b[31m", "\x1b[36m", "\x1b[35m", "\x1b[0m"
 )
 
 type app struct {
+	mu   sync.Mutex
+	last func() // what to say if the window is closed
 	t    *term.Terminal
 	w    words
 	road road.Road
@@ -39,6 +44,10 @@ type stdio struct {
 
 func (a *app) say(color, key string, v ...any) { a.put(color + fmt.Sprintf(a.w[key], v...) + off) }
 func (a *app) put(s string)                    { fmt.Fprint(a.t, strings.ReplaceAll(s, "\n", "\r\n")+"\r\n") }
+
+// goodbye sets what happens if the window is closed, the SSH line drops or
+// the computer shuts down.
+func (a *app) goodbye(f func()) { a.mu.Lock(); a.last = f; a.mu.Unlock() }
 
 // ask repeats a question until ok says the answer is fine.
 func (a *app) ask(prompt, bad string, secret bool, ok func(string) bool) (string, error) {
@@ -85,6 +94,20 @@ func main() {
 	if (danish() || *inDanish) && !*inEnglish {
 		a.w = da
 	}
+	sig := make(chan os.Signal, 1)
+	// Windows calls the cross in the corner SIGTERM and gives a few seconds.
+	signal.Notify(sig, syscall.SIGTERM, syscall.SIGHUP, os.Interrupt)
+	go func() {
+		<-sig
+		a.mu.Lock()
+		f := a.last
+		a.mu.Unlock()
+		if f != nil {
+			f()
+		}
+		term.Restore(fd, old)
+		os.Exit(0)
+	}()
 	size := func() {
 		if w, h, err := term.GetSize(int(os.Stdout.Fd())); err == nil && w > 0 {
 			a.t.SetSize(w, h)
@@ -290,6 +313,7 @@ func (a *app) pause(lines chan string, quit chan error) error {
 // talk runs one connection. end = nothing more to come back to.
 func (a *app) talk(g *room.Guest, lines chan string, quit chan error, been *bool, misses *int) (end bool, err error) {
 	defer g.Leave()
+	a.goodbye(g.Leave)
 	me, waiting := "", !*been
 	for {
 		select {
@@ -405,7 +429,8 @@ func (a *app) host() error {
 	a.t.SetPrompt(green + h.Name + "> " + off)
 	a.say(green, "in", nest.Me())
 	a.say(green, "ready")
-	a.say(dim, "fw")
+	a.goodbye(nest.Poof)
+	a.say(dim, "fw", port)
 	a.say(yellow, "see")
 	for {
 		s, err := a.t.ReadLine()
