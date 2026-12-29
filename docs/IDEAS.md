@@ -1,14 +1,14 @@
 # Ideas, held up against the code
 
-From the owner's brainstorm with Codex (2026-12-29), reviewed against the code, updated for 0.2.0. Not a promise, not a deadline.
+From the owner's brainstorm with Codex (2026-12-29), reviewed against the code, updated for 0.3.0. Not a promise, not a deadline.
 
 | Idea | Now | Verdict |
 |---|---|---|
 | The Nest Door | Key, proof, host's yes, lock to one person, key + word to return, take back | **Mostly there.** Missing: expiry, somebody other than the host opening |
 | The Invisible Door | Silence without a key, no names before admission | **There.** Missing: a limit per address (only a total limit today) |
 | The Host Is Not God | Whispers are sealed, nobody can be impersonated | **There in 0.2.0.** See below |
-| Shared Stuff | – | **Next.** Read only first, one folder at a time |
-| The Living Nest | The nest dies with the host | **Third.** Much easier once the host is only a postman |
+| Shared Stuff | Read-only folders, fetch files or whole folders, stop, no half files | **There in 0.3.0.** Missing: only for some people, upload, resume |
+| The Living Nest | The nest dies with the host | **Next.** Much easier now the host is only a postman |
 | A Private Little Internet | Vhosts are only names | Later, on top of sharing |
 | Distributed Trust, secret sharing | – | **Probably not needed.** See below |
 | The Virtual LAN | – | Much later. Needs a network driver and administrator rights |

@@ -12,6 +12,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/base32"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"io"
@@ -23,14 +24,18 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/caffinatedchicken/nest/internal/stash"
 )
 
 const (
-	maxLine = 32 << 10
+	maxHead = 256 << 10 // the JSON part
+	maxData = 64 << 10  // the raw part
 	maxText = 2000
+	queue   = 4096
 )
 
-// Msg is one line on the wire, as JSON inside TLS 1.3.
+// Msg goes over the wire inside TLS 1.3 as two lengths, JSON, and raw data.
 type Msg struct {
 	T     string   `json:"t"`
 	From  string   `json:"f,omitempty"`
@@ -45,7 +50,15 @@ type Msg struct {
 	// An envelope between two guests. The host reads To and nothing else.
 	To   string `json:"o,omitempty"`
 	Conv []byte `json:"c,omitempty"`
-	Data []byte `json:"d,omitempty"`
+	Data []byte `json:"-"`
+	// Questions about files, and their answers.
+	Req   uint32       `json:"q,omitempty"`
+	Off   int64        `json:"a,omitempty"`
+	Size  int64        `json:"s,omitempty"`
+	Mod   int64        `json:"m,omitempty"`
+	Err   string       `json:"e,omitempty"`
+	More  bool         `json:"b,omitempty"`
+	Items []stash.Item `json:"d,omitempty"`
 }
 
 // The knock comes before TLS: 16 random bytes and proof of knowing a key.
@@ -58,7 +71,7 @@ func knock(secret [16]byte) []byte {
 
 func proof(secret [16]byte, nonce []byte) []byte {
 	m := hmac.New(sha256.New, secret[:])
-	m.Write([]byte("nest knock 2"))
+	m.Write([]byte("nest knock 3"))
 	m.Write(nonce)
 	return m.Sum(nil)[:16]
 }
@@ -79,7 +92,7 @@ func newDoor() (*tls.Config, [16]byte, error) {
 	if err != nil {
 		return nil, fp, err
 	}
-	return &tls.Config{MinVersion: tls.VersionTLS13, SessionTicketsDisabled: true,
+	return &tls.Config{MinVersion: tls.VersionTLS13, SessionTicketsDisabled: true, DynamicRecordSizingDisabled: true,
 		Certificates: []tls.Certificate{{Certificate: [][]byte{der}, PrivateKey: priv, Leaf: leaf}}}, fingerprint(leaf), nil
 }
 
@@ -93,7 +106,7 @@ var ErrWrongDoor = errors.New("the door is not the one in the key")
 
 // rightDoor trusts exactly one certificate: the one the key was made with.
 func rightDoor(want [16]byte) *tls.Config {
-	return &tls.Config{MinVersion: tls.VersionTLS13, InsecureSkipVerify: true, // checked below instead
+	return &tls.Config{MinVersion: tls.VersionTLS13, DynamicRecordSizingDisabled: true, InsecureSkipVerify: true, // checked below instead
 		VerifyConnection: func(s tls.ConnectionState) error {
 			if len(s.PeerCertificates) != 1 {
 				return ErrWrongDoor
@@ -116,13 +129,16 @@ type link struct {
 }
 
 func newLink(c net.Conn) *link {
-	l := &link{c: c, r: bufio.NewReaderSize(c, maxLine), out: make(chan Msg, 1024), done: make(chan struct{})}
+	l := &link{c: c, r: bufio.NewReaderSize(c, 32<<10), out: make(chan Msg, queue), done: make(chan struct{})}
 	go func() {
 		defer l.c.Close()
 		put := func(m Msg) bool {
-			b, _ := json.Marshal(m)
-			l.c.SetWriteDeadline(time.Now().Add(15 * time.Second))
-			_, err := l.c.Write(append(b, '\n'))
+			j, _ := json.Marshal(m)
+			b := make([]byte, 8, 8+len(j)+len(m.Data))
+			binary.BigEndian.PutUint32(b, uint32(len(j)))
+			binary.BigEndian.PutUint32(b[4:], uint32(len(m.Data)))
+			l.c.SetWriteDeadline(time.Now().Add(30 * time.Second))
+			_, err := l.c.Write(append(append(b, j...), m.Data...))
 			return err == nil
 		}
 		for {
@@ -164,16 +180,38 @@ func (l *link) send(m Msg) {
 	}
 }
 
+// room waits a while for space in the queue, so a fast sender is slowed down
+// instead of throwing a slow reader out.
+func (l *link) room() {
+	for i := 0; len(l.out) > queue/2 && i < 1000; i++ {
+		select {
+		case <-l.done:
+			return
+		case <-time.After(20 * time.Millisecond):
+		}
+	}
+}
+
 func (l *link) close() { l.once.Do(func() { close(l.done) }) }
 
 func (l *link) read(wait time.Duration) (Msg, error) {
 	var m Msg
 	l.c.SetReadDeadline(time.Now().Add(wait))
-	b, err := l.r.ReadSlice('\n')
-	if err != nil {
+	var h [8]byte
+	if _, err := io.ReadFull(l.r, h[:]); err != nil {
 		return m, err
 	}
-	return m, json.Unmarshal(b, &m)
+	nj, nd := binary.BigEndian.Uint32(h[:]), binary.BigEndian.Uint32(h[4:])
+	if nj > maxHead || nd > maxData {
+		return m, errors.New("message too long")
+	}
+	b := make([]byte, nj+nd)
+	if _, err := io.ReadFull(l.r, b); err != nil {
+		return m, err
+	}
+	err := json.Unmarshal(b[:nj], &m)
+	m.Data = b[nj:]
+	return m, err
 }
 
 // Clean removes everything that could play tricks in a terminal: control

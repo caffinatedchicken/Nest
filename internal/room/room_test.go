@@ -327,14 +327,14 @@ func TestFullHouseAndRace(t *testing.T) {
 	}
 }
 
-// The promise is that nothing touches the disk, so the code may not even
-// have the words for it.
+// Nothing touches the disk except internal/stash, and that only writes when
+// somebody yoinks. So the rest of the code may not even have the words for it.
 func TestNoFiles(t *testing.T) {
-	bad := regexp.MustCompile(`os\.(Create|OpenFile|WriteFile|Mkdir|MkdirAll|MkdirTemp|CreateTemp|Rename)|"log"|"log/slog"|"os/exec"`)
+	bad := regexp.MustCompile(`os\.(Open|OpenRoot|ReadFile|Create|OpenFile|WriteFile|Mkdir|MkdirAll|MkdirTemp|CreateTemp|Rename)|"log"|"log/slog"|"os/exec"`)
 	n := 0
 	for _, dir := range []string{"..", "../../cmd"} {
 		filepath.Walk(dir, func(p string, fi os.FileInfo, err error) error {
-			if err == nil && strings.HasSuffix(p, ".go") && !strings.HasSuffix(p, "_test.go") {
+			if err == nil && strings.HasSuffix(p, ".go") && !strings.Contains(filepath.ToSlash(p), "/stash/") && !strings.HasSuffix(p, "_test.go") {
 				b, _ := os.ReadFile(p)
 				n++
 				if m := bad.Find(b); m != nil {

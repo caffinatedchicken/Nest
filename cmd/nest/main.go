@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -23,18 +24,24 @@ import (
 	"golang.org/x/term"
 )
 
-const version = "0.2.1"
+const version = "0.3.0"
 
 const (
 	dim, bold, green, yellow, red, cyan, pink, off = "\x1b[90m", "\x1b[1m", "\x1b[32m", "\x1b[33m", "\x1b[31m", "\x1b[36m", "\x1b[35m", "\x1b[0m"
 )
 
 type app struct {
-	mu   sync.Mutex
-	last func() // what to say if the window is closed
-	t    *term.Terminal
-	w    words
-	road road.Road
+	mu     sync.Mutex
+	plain  atomic.Bool // no Grog
+	home   string      // where yoinked things land
+	items  []string    // the last list, so a number is enough
+	cancel func()      // stops a yoink
+	idle   chan struct{}
+	last   func() // what to say if the window is closed
+	t      *term.Terminal
+	w      words
+	road   road.Road
+	shelf  *room.Shelf // the host's own
 }
 
 type stdio struct {
@@ -42,8 +49,21 @@ type stdio struct {
 	io.Writer
 }
 
-func (a *app) say(color, key string, v ...any) { a.put(color + fmt.Sprintf(a.w[key], v...) + off) }
-func (a *app) put(s string)                    { fmt.Fprint(a.t, strings.ReplaceAll(s, "\n", "\r\n")+"\r\n") }
+func (a *app) say(color, key string, v ...any) { a.put(color + fmt.Sprintf(a.text(key), v...) + off) }
+
+func (a *app) text(key string) string {
+	if a.plain.Load() {
+		p := plainEn
+		if a.w["lang"] == "da" {
+			p = plainDa
+		}
+		if s := p[key]; s != "" {
+			return s
+		}
+	}
+	return a.w[key]
+}
+func (a *app) put(s string) { fmt.Fprint(a.t, strings.ReplaceAll(s, "\n", "\r\n")+"\r\n") }
 
 // goodbye sets what happens if the window is closed, the SSH line drops or
 // the computer shuts down.
@@ -77,6 +97,7 @@ func main() {
 	open := flag.Bool("uden-vpn", false, "no VPN: others see this machine's real address (for test servers)")
 	inEnglish := flag.Bool("en", false, "English")
 	inDanish := flag.Bool("da", false, "dansk")
+	plain := flag.Bool("plain", false, "no geekery / uden nørderi")
 	flag.Parse()
 	console()
 	fd := int(os.Stdin.Fd())
@@ -91,6 +112,7 @@ func main() {
 	}
 	defer term.Restore(fd, old)
 	a := &app{t: term.NewTerminal(stdio{os.Stdin, os.Stdout}, ""), w: en}
+	a.plain.Store(*plain)
 	if (danish() || *inDanish) && !*inEnglish {
 		a.w = da
 	}
@@ -180,7 +202,7 @@ func (a *app) chat(kind, from, text string) {
 	case "me":
 		a.put(dim + time.Now().Format("15:04 ") + off + yellow + "* " + from + " " + text + off)
 	case "whisper", "whisperd":
-		a.put(dim + time.Now().Format("15:04 ") + off + pink + fmt.Sprintf(a.w[kind], from, text) + off)
+		a.put(dim + time.Now().Format("15:04 ") + off + pink + fmt.Sprintf(a.text(kind), from, text) + off)
 	}
 }
 
@@ -312,8 +334,10 @@ func (a *app) pause(lines chan string, quit chan error) error {
 
 // talk runs one connection. end = nothing more to come back to.
 func (a *app) talk(g *room.Guest, lines chan string, quit chan error, been *bool, misses *int) (end bool, err error) {
-	defer g.Leave()
-	a.goodbye(g.Leave)
+	leave := func() { a.halt(); g.Leave() }
+	defer leave()
+	a.goodbye(leave)
+	shelf := g.Shelf()
 	me, waiting := "", !*been
 	for {
 		select {
@@ -334,6 +358,7 @@ func (a *app) talk(g *room.Guest, lines chan string, quit chan error, been *bool
 			case cmd == "/me" && rest != "":
 				a.chat("me", me, g.Say("me", rest))
 			case a.either(cmd, rest, g.Whisper, g.Words):
+			case a.files(s, shelf, g.People):
 			case strings.HasPrefix(cmd, "/"):
 				if cmd != "/hjælp" && cmd != "/help" {
 					a.say(yellow, "unknown")
@@ -369,6 +394,8 @@ func (a *app) talk(g *room.Guest, lines chan string, quit chan error, been *bool
 				a.say(red, "nopair", m.From)
 			case "say", "me", "whisper":
 				a.chat(m.T, m.From, m.Text)
+			case "took", "shares":
+				a.say(dim, m.T, m.From, m.Text)
 			case "join", "part":
 				a.say(dim, m.T, m.From)
 			case "word":
@@ -429,19 +456,21 @@ func (a *app) host() error {
 	a.t.SetPrompt(green + h.Name + "> " + off)
 	a.say(green, "in", nest.Me())
 	a.say(green, "ready")
-	a.goodbye(nest.Poof)
-	a.say(dim, "fw", port)
+	poof := func() { a.halt(); nest.Poof() }
+	a.goodbye(poof)
+	a.shelf = nest.Shelf()
+	a.say(dim, "fw")
 	a.say(yellow, "see")
 	for {
 		s, err := a.t.ReadLine()
 		if err != nil && !errors.Is(err, term.ErrPasteIndicator) {
-			nest.Poof()
+			poof()
 			return err
 		}
 		if a.order(nest, h.Name, strings.TrimSpace(s)) {
 			a.say(red, "poof")
-			a.put(dim + a.w["grogpoof"] + off)
-			nest.Poof()
+			a.say(dim, "grogpoof")
+			poof()
 			a.ask("Enter> ", "", false, func(string) bool { return true })
 			return io.EOF
 		}
@@ -507,7 +536,7 @@ func (a *app) order(nest *room.Host, me, s string) bool {
 	case "/slut", "/quit":
 		return true
 	default:
-		if a.either(cmd, rest, nest.Whisper, nest.Words) {
+		if a.either(cmd, rest, nest.Whisper, nest.Words) || a.files(s, a.shelf, nest.People) {
 			break
 		}
 		if strings.HasPrefix(cmd, "/") {
@@ -541,6 +570,8 @@ func (a *app) event(e room.Event) {
 		a.say(dim, "gone", e.K.ID)
 	case "badword":
 		a.say(red, "hbad", e.Who)
+	case "took", "shares":
+		a.say(dim, e.Kind, e.Who, e.Text)
 	case "join", "back", "part":
 		a.say(dim, e.Kind, e.Who)
 		if e.Kind == "back" && !e.Same {

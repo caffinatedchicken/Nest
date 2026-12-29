@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/tls"
 	"errors"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -28,6 +29,7 @@ type Guest struct {
 	id   *Ident
 	door [16]byte
 	host string // the host's name, first in the list
+	desk *desk
 
 	mu     sync.RWMutex
 	closed bool
@@ -65,6 +67,8 @@ func (hi *Hello) Knock(ctx context.Context, r road.Road, v invite.Invite) (*Gues
 	c.SetDeadline(time.Time{})
 	g := &Guest{l: newLink(tc), In: make(chan Msg, 64), stop: make(chan struct{}), id: hi.id, door: v.Door}
 	g.mesh = newMesh(hi.id, hi.known, g.l.send, g.deliver)
+	g.desk = newDesk(func(who, what string) { g.deliver(Msg{T: "took", From: who, Text: what}) })
+	g.mesh.desk = g.desk
 	g.l.send(Msg{T: "hello", Name: hi.Name, Vhost: hi.Vhost, Knows: hi.Knows, Word: hi.Word, FP: hi.id.FP})
 	go g.listen()
 	go func() {
@@ -98,6 +102,7 @@ func (g *Guest) listen() {
 	defer func() {
 		g.mesh.close()
 		g.l.close()
+		g.desk.shares.Close()
 		g.mu.Lock()
 		g.closed = true
 		close(g.In)
@@ -107,6 +112,9 @@ func (g *Guest) listen() {
 		m, err := g.l.read(quiet)
 		if err != nil {
 			return
+		}
+		if g.host != "" && g.desk.take(g.host, m, g.l.send) {
+			continue
 		}
 		m.From, m.Text, m.Name = Clean(m.From, 80), Clean(m.Text, maxText), Clean(m.Name, 24)
 		for i := range m.List {
@@ -119,7 +127,7 @@ func (g *Guest) listen() {
 		case "x":
 			g.mesh.envelope(m)
 			continue
-		case "pong", "newkey", "nopair": // the last two are ours to say, not the host's
+		case "pong", "newkey", "nopair", "took": // the last three are ours to say, not the host's
 			continue
 		case "open":
 			g.l.send(Msg{T: "ready"})
@@ -139,7 +147,7 @@ func (g *Guest) listen() {
 			}
 		case "part":
 			g.mesh.drop(m.To)
-		case "say", "me", "whisper":
+		case "say", "me", "whisper", "shares":
 			// On this line only the host's own words come. Anything the host
 			// says in another name is still shown as the host's.
 			m.From = g.host
@@ -200,6 +208,45 @@ func (g *Guest) Words(name string) (mine, theirs string, err error) {
 		return mine, Words(fp), nil
 	}
 	return "", "", ErrNoSuch
+}
+
+// People are the names of everybody else inside.
+func (g *Guest) People() []string {
+	n := []string{g.host}
+	g.mesh.mu.Lock()
+	defer g.mesh.mu.Unlock()
+	for _, p := range g.mesh.peers {
+		n = append(n, p.Name)
+	}
+	sort.Strings(n[1:])
+	return n
+}
+
+// Shelf is for sharing and yoinking.
+func (g *Guest) Shelf() *Shelf {
+	return &Shelf{desk: g.desk,
+		canon: func(n string) string {
+			if strings.EqualFold(n, g.host) {
+				return g.host
+			}
+			g.mesh.mu.Lock()
+			defer g.mesh.mu.Unlock()
+			for _, p := range g.mesh.peers {
+				if strings.EqualFold(p.Name, n) {
+					return p.Name
+				}
+			}
+			return ""
+		},
+		send: func(n string, m Msg) bool {
+			if n == g.host {
+				g.l.send(m)
+				return true
+			}
+			id, _ := g.find(n)
+			return id != "" && g.mesh.to(id, m)
+		},
+		all: func(m Msg) { g.l.send(m); g.mesh.all(m) }}
 }
 
 // Leave says goodbye and hangs up.

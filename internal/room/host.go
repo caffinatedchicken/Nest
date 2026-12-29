@@ -81,6 +81,7 @@ type Host struct {
 	name  string
 	vhost string
 	tail  string
+	desk  *desk
 
 	mu      sync.Mutex
 	keys    []*key
@@ -106,6 +107,7 @@ func Open(ln net.Listener, addr netip.AddrPort, name, vhost string, event func(E
 	var own [16]byte
 	rand.Read(own[:])
 	h.tail = tail(own)
+	h.desk = newDesk(func(who, what string) { h.tell(Event{Kind: "took", Who: who, Text: what}) })
 	go h.accept()
 	return h, nil
 }
@@ -387,23 +389,22 @@ func (h *Host) stay(k *key, l *link, hello Msg, back bool) {
 		h.tell(Event{Kind: "join", Who: who, Text: Words(k.fp)})
 	}
 	budget, last := 10.0, time.Now()
-	envelopes := 600.0
 	for {
 		m, err := l.read(quiet)
 		if err != nil {
 			break
 		}
-		now := time.Now()
-		budget = min(10, budget+now.Sub(last).Seconds()*2)
-		envelopes = min(600, envelopes+now.Sub(last).Seconds()*100)
-		last = now
 		if m.T == "x" {
-			if envelopes--; envelopes < 0 {
-				time.Sleep(50 * time.Millisecond)
-			}
 			h.carry(k, m)
 			continue
 		}
+		if h.desk.take(k.name, m, l.send) {
+			l.room()
+			continue
+		}
+		now := time.Now()
+		budget = min(10, budget+now.Sub(last).Seconds()*2)
+		last = now
 		if budget--; budget < 0 {
 			time.Sleep(500 * time.Millisecond) // shouting only makes you slower
 		}
@@ -412,6 +413,8 @@ func (h *Host) stay(k *key, l *link, hello Msg, back bool) {
 			if t := Clean(m.Text, maxText); t != "" {
 				h.tell(Event{Kind: m.T, Who: k.name, Text: t})
 			}
+		case "shares":
+			h.tell(Event{Kind: "shares", Who: k.name, Text: Clean(m.Text, 32)})
 		case "who":
 			h.mu.Lock()
 			l.send(Msg{T: "who", List: h.who()})
@@ -448,12 +451,17 @@ func (h *Host) carry(from *key, m Msg) {
 	if len(m.Data) > envelopeSize || len(m.Conv) != 8 {
 		return
 	}
+	var l *link
 	h.mu.Lock()
-	defer h.mu.Unlock()
 	for _, k := range h.keys {
 		if k.id == m.To && k != from && k.guest != nil {
-			k.guest.l.send(Msg{T: "x", To: from.id, Conv: m.Conv, Data: m.Data})
+			l = k.guest.l
 		}
+	}
+	h.mu.Unlock()
+	if l != nil {
+		l.room()
+		l.send(Msg{T: "x", To: from.id, Conv: m.Conv, Data: m.Data})
 	}
 }
 
@@ -605,6 +613,42 @@ func (h *Host) Taken(note string) bool {
 	return false
 }
 
+// People are the names of everybody else inside.
+func (h *Host) People() (n []string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for _, k := range h.keys {
+		if k.guest != nil {
+			n = append(n, k.name)
+		}
+	}
+	return
+}
+
+// Shelf is for sharing and yoinking.
+func (h *Host) Shelf() *Shelf {
+	return &Shelf{desk: h.desk,
+		canon: func(n string) string {
+			h.mu.Lock()
+			defer h.mu.Unlock()
+			if k := h.find(n); k != nil {
+				return k.name
+			}
+			return ""
+		},
+		send: func(n string, m Msg) bool {
+			h.mu.Lock()
+			defer h.mu.Unlock()
+			k := h.find(n)
+			if k == nil {
+				return false
+			}
+			k.guest.l.send(m)
+			return true
+		},
+		all: func(m Msg) { m.From = h.name; h.others(nil, m) }}
+}
+
 // Poof ends the nest for everybody.
 func (h *Host) Poof() {
 	h.mu.Lock()
@@ -614,6 +658,7 @@ func (h *Host) Poof() {
 	}
 	h.closed = true
 	h.ln.Close()
+	h.desk.shares.Close()
 	for _, k := range h.keys {
 		if k.guest != nil {
 			k.guest.l.send(Msg{T: "poof"})

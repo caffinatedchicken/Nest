@@ -42,7 +42,7 @@ func NewIdent() (*Ident, error) {
 func certFP(spki []byte) []byte { s := sha256.Sum256(spki); return s[:] }
 
 func (id *Ident) config(want []byte) *tls.Config {
-	return &tls.Config{MinVersion: tls.VersionTLS13, SessionTicketsDisabled: true, Certificates: []tls.Certificate{id.cert},
+	return &tls.Config{MinVersion: tls.VersionTLS13, SessionTicketsDisabled: true, DynamicRecordSizingDisabled: true, Certificates: []tls.Certificate{id.cert},
 		ClientAuth: tls.RequireAnyClientCert, InsecureSkipVerify: true, // both ends are checked below instead
 		VerifyConnection: func(s tls.ConnectionState) error {
 			if len(s.PeerCertificates) != 1 || !bytes.Equal(certFP(s.PeerCertificates[0].RawSubjectPublicKeyInfo), want) {
@@ -78,6 +78,7 @@ type mesh struct {
 	me      *Ident
 	post    func(Msg)
 	deliver func(Msg)
+	desk    *desk
 	mu      sync.Mutex
 	peers   map[string]*peer
 	known   map[string][]byte // fingerprints seen this evening, also of those who left
@@ -149,7 +150,12 @@ func (s *mesh) run(p *peer, call bool) {
 		if err != nil {
 			return
 		}
+		if s.desk != nil && s.desk.take(p.Name, m, func(r Msg) { l.send(r) }) {
+			continue
+		}
 		switch m.T {
+		case "shares":
+			s.deliver(Msg{T: "shares", From: p.Name, Text: Clean(m.Text, 32)})
 		case "say", "me", "whisper":
 			// The name comes from the checked key, never from the message.
 			if t := Clean(m.Text, maxText); t != "" {
@@ -215,8 +221,8 @@ type pipe struct {
 }
 
 const (
-	envelopeSize = 16 << 10
-	pipeRoom     = 1 << 20
+	envelopeSize = 20 << 10 // a whole TLS record
+	pipeRoom     = 8 << 20
 )
 
 func newPipe(post func(conv, b []byte)) *pipe { return &pipe{post: post, wake: make(chan struct{}, 1)} }

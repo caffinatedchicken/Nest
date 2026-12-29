@@ -4,7 +4,7 @@
 
 *Dansk: En krypteret legeplads for folk, der kender hinanden. Programmet taler dansk.*
 
-> **0.2.1.** Rooms, keys, the door, chat and whispers. No file sharing yet. Made for friends and family. **Nobody outside the project has reviewed the security, so do not trust it with anything dangerous.**
+> **0.3.0.** Rooms, keys, the door, chat, whispers and shared folders. Made for friends and family. **Nobody outside the project has reviewed the security, so do not trust it with anything dangerous.**
 
 ## An evening
 
@@ -13,6 +13,19 @@
 3. **Lars:** any VPN, start `nest`, choose 1, paste the key. Name, vhost, *who do you know here?*, and a word of his own.
 4. The host sees the answer and says `/yes`, `/no` or `/ask what did we eat last time?`
 5. `/quit` as host: poof, for everybody.
+
+## Stuff
+
+```
+/share D:\music            everybody sees @you/music, read only, never D:\
+/look                      what does everybody share?
+yoink @lars/music/tyske kirke slagere - vol.4 (flac)
+/yoink 3                   or just the number from the list
+```
+
+`yoink`, `grab`, `dl` and `get` are the same. Things land in `Downloads/nest` (`/to FOLDER` changes it). Nothing is written over, opened or run. Half files are thrown away. On Windows, files are marked as coming from outside, so Windows warns before running one.
+
+Too geeky? `/settings geek off`, or start with `nest -plain`.
 
 A key works for one person for as long as the nest lives. Key + word lets them back in if their line drops.
 
@@ -25,14 +38,17 @@ A key works for one person for as long as the nest lives. Key + word lets them b
 - **The host is a postman.** Every pair of guests has its own TLS 1.3 line, carried through the host. `/whisper mette ...` cannot be read by the host, and the host cannot say anything in another's name
 - `/words mette` shows six words for each of you. Read them aloud on the phone: if they match, nobody is in between
 - If somebody comes back with a new key, everybody is told
-- Writes no files: no logs, no settings, no history. The window is cleared at the end
+- Writes no logs, settings or history. The only thing it ever writes is a file you ask for yourself. The window is cleared at the end
+- Files between two guests go in the same sealed envelopes as whispers
+- A shared folder cannot be climbed out of. Hidden files and links are left out, and a whole drive, home or system folder is refused
 
 ## What it does not do
 
 - **The host is in the room**, so what is said to everybody is also said to the host. The host sees who whispers to whom, when and how much, but not what.
 - The host introduces guests to each other, so a host that *lies* could sit in between until somebody compares words.
 - The host sees the addresses guests come from (their VPN's, if they use one).
-- Anybody inside can take a screenshot.
+- Anybody inside can take a screenshot, and keep what they fetched.
+- It does not scan files. Know who you yoink from.
 - Windows may leave traces of its own (page file, hibernation, Prefetch, clipboard history). Run it in Windows Sandbox if that matters.
 - The network can see that you use *something* encrypted, when and how much.
 - When the host gets a new VPN address or port, the old keys are dead.
@@ -40,10 +56,10 @@ A key works for one person for as long as the nest lives. Key + word lets them b
 
 ## Next eggs
 
-Shared folders (`bacon.man/stuff`), things on `.nest` addresses, eggs that stay when you go, moving to a new host, Tor. More in [docs/IDEAS.md](docs/IDEAS.md).
+Things on `.nest` addresses, eggs that stay when you go, moving to a new host, Tor. More in [docs/IDEAS.md](docs/IDEAS.md).
 
 ## Build and test
 
-`go build ./cmd/nest` and `go test ./internal/...`. Only dependency: Go's own `x/term` and `x/sys`, included in `third_party/` (BSD-3-Clause). For test servers without a VPN: `nest -uden-vpn`, which shows the machine's real address to the others.
+`go build ./cmd/nest` and `go test ./cmd/... ./internal/...`. Only dependency: Go's own `x/term` and `x/sys`, included in `third_party/` (BSD-3-Clause). For test servers without a VPN: `nest -uden-vpn`, which shows the machine's real address to the others.
 
 GPLv3.
