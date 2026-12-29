@@ -74,6 +74,19 @@ The owner's sketch (2026-12-29), with a piece of CluckingFiles in it:
 
 **There in 0.5.0.** The owner's idea and name. Not screen sharing, on purpose: a screen tells on you, a film does not. There is no projectionist; the hall agrees on one beat (where the film is, and whether it stands still), and the newest wins.
 
+## DiscoLanTek
+
+The owner's idea and name (2026-12-29): one plays, the others sit back and listen, and chat.
+
+- Same engine as the BAWKOGRAF, with two changes: a **queue** of tracks instead of one film, and only the **DJ** can stop and skip.
+- `/wish 7` puts something from anybody's shelf in front of the DJ, who may say no.
+- `/dj mette` hands over the headphones. If the DJ leaves, the queue plays on.
+- The next track is fetched while this one plays, so there is no gap.
+
+## The countdown
+
+`/ready`: Grog counts to three and everybody presses play at their own place, for things that nest does not and shall not carry. Nothing is sent but the numbers.
+
 ## A shelf of BAWK apps
 
 The owner's brainstorm (2026-12-29): the whole BAWK family from inside the nest, one click each. Every app still stands alone; no account, nothing forced.
