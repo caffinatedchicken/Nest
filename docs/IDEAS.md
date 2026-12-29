@@ -81,6 +81,9 @@ The owner's idea and name (2026-12-29): one plays, the others sit back and liste
 - Same engine as the BAWKOGRAF, with two changes: a **queue** of tracks instead of one film, and only the **DJ** can stop and skip.
 - `/wish 7` puts something from anybody's shelf in front of the DJ, who may say no.
 - `/dj mette` hands over the headphones. If the DJ leaves, the queue plays on.
+- **Jukebox**, the owner's picture of it: the host has a player running, and everybody searches and adds to the queue, from their own shelves or anybody's. With a DJ, wishes wait for a yes; without one, they go straight in, one from each person in turn.
+- Whoever leaves takes their tracks along. The queue greys them out and goes on.
+- **Talking with a headset** belongs to the evening, but it is a big thing of its own: sound in and out, a codec, echo, and the music must duck when somebody speaks.
 - The next track is fetched while this one plays, so there is no gap.
 
 ## The countdown
