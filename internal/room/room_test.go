@@ -330,7 +330,9 @@ func TestFullHouseAndRace(t *testing.T) {
 // Nothing touches the disk except internal/stash, and that only writes when
 // somebody yoinks. So the rest of the code may not even have the words for it.
 func TestNoFiles(t *testing.T) {
-	player := regexp.MustCompile(`"os/exec"`) // internal/player starts mpv or VLC, never a fetched file
+	// internal/player starts mpv or VLC, never a fetched file, and opens the
+	// line to mpv, which Windows spells like a file.
+	player := regexp.MustCompile(`"os/exec"|os\.OpenFile\(pipe, os\.O_RDWR, 0\)`)
 	bad := regexp.MustCompile(`os\.(Open|OpenRoot|ReadFile|Create|OpenFile|WriteFile|Mkdir|MkdirAll|MkdirTemp|CreateTemp|Rename)|"log"|"log/slog"|"os/exec"`)
 	n := 0
 	for _, dir := range []string{"..", "../../cmd"} {
