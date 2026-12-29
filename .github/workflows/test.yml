@@ -15,9 +15,14 @@ jobs:
         with: { go-version: "1.24" }
       - name: A real mpv for the cinema test
         continue-on-error: true
+        env: { GH_TOKEN: "${{ github.token }}" }
         shell: bash
         run: |
-          if [ "$RUNNER_OS" = Windows ]; then choco install -y --no-progress mpvio ffmpeg
+          if [ "$RUNNER_OS" = Windows ]; then
+            choco install -y --no-progress ffmpeg
+            gh release download -R shinchiro/mpv-winbuild-cmake -p 'mpv-x86_64-2*.7z' -O mpv.7z
+            7z x -y -o"$RUNNER_TEMP/mpv" mpv.7z > /dev/null; rm mpv.7z
+            cygpath -w "$RUNNER_TEMP/mpv" >> "$GITHUB_PATH"
           else sudo apt-get update -qq; sudo apt-get install -y -qq --no-install-recommends mpv ffmpeg; fi
       - run: go vet ./cmd/... ./internal/...
       - run: go test ./cmd/... ./internal/...
