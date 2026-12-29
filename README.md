@@ -1,4 +1,4 @@
-# nest 0.3.0
+# nest 0.4.0
 
 Ready to run. Not signed. Source and explanation: the [main branch](https://github.com/caffinatedchicken/Nest).
 
