@@ -9,7 +9,7 @@
 | Three people in real terminals, Danish and English, one crashing and coming back | Linux | pass |
 | Sharing: climbing out with `..`, links, `file:stream`, device names, whole drives; a folder of files byte for byte; stop, leave and change halfway | Linux with the race detector, and Windows (GitHub) | pass |
 | Search; playing from afar with jumping back and forth; the player's address is closed to others; playlists in disguise refused | same | pass |
-| BAWKOGRAF: three real mpv 0.37 windows without a screen, keys pressed by a script: start, pause, jump, latecomer, leaving | Linux | within 0.2 seconds of each other |
+| BAWKOGRAF: three real mpv 0.37 windows without a screen, keys pressed by a script: start, pause, jump, latecomer, leaving | Linux, and Windows (GitHub, newest mpv) | in step, under half a second apart |
 | BAWKOGRAF on a real screen with sound, over the internet; `/play` with VLC | – | **not run** |
 | Files between Windows and Linux over ProtonVPN, `/firewall` | – | **not run** |
 | Refuses without a VPN | Linux | pass |

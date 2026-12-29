@@ -74,6 +74,15 @@ The owner's sketch (2026-12-29), with a piece of CluckingFiles in it:
 
 **There in 0.5.0.** The owner's idea and name. Not screen sharing, on purpose: a screen tells on you, a film does not. There is no projectionist; the hall agrees on one beat (where the film is, and whether it stands still), and the newest wins.
 
+## A shelf of BAWK apps
+
+The owner's brainstorm (2026-12-29): the whole BAWK family from inside the nest, one click each. Every app still stands alone; no account, nothing forced.
+
+- **Signatures first.** A checksum shows a file arrived whole, not who made it. A button that fetches and runs programs is the best target there is, so it waits for signed releases (ReleaseForge) and refuses anything unsigned.
+- nest goes nowhere on the internet by itself today, except asking for its own address when told to. A shelf would change that, so: only on a click, and only through the VPN.
+- Never apps shared by a guest. That is exactly how somebody would dress up a bad one.
+- It is the same thing as The Coop in CLUCKIFY's roadmap. Build it once and let both use it.
+
 ## The guestbook
 
 *A nest must be able to die without the friendship doing so.* A small sealed file you may choose to take home.
