@@ -80,6 +80,7 @@ The owner's brainstorm (2026-12-29): the whole BAWK family from inside the nest,
 
 - **Signatures first.** A checksum shows a file arrived whole, not who made it. A button that fetches and runs programs is the best target there is, so it waits for signed releases (ReleaseForge) and refuses anything unsigned.
 - nest goes nowhere on the internet by itself today, except asking for its own address when told to. A shelf would change that, so: only on a click, and only through the VPN.
+- **Through CLUCKIFY when it is there** (the owner's wish): its filter and kill switch then cover the download too. If CLUCKIFY is chosen and does not answer, nothing is fetched. Never a quiet way around it.
 - Never apps shared by a guest. That is exactly how somebody would dress up a bad one.
 - It is the same thing as The Coop in CLUCKIFY's roadmap. Build it once and let both use it.
 
@@ -94,3 +95,5 @@ The owner's brainstorm (2026-12-29): the whole BAWK family from inside the nest,
 ## The VPN
 
 Codex is right that sending from the VPN's address is not a kill switch. It should stop nest from going out another way, but this has not been measured on Windows. CLUCKIFY's lock can be put on top.
+
+Through CLUCKIFY's proxy: a **guest** only calls out, so that can become a second road beside the VPN. It needs CLUCKIFY to allow the nest's port, which strict profiles (80 and 443 only) do not. A **host** is called from outside, and a proxy only carries what goes out, so the host still stands on the VPN itself.
