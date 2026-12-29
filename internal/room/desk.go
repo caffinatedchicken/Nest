@@ -64,6 +64,18 @@ func (d *desk) take(from string, m Msg, reply func(Msg)) bool {
 	return true
 }
 
+// gone gives up on everything asked of somebody who left. "" means all.
+func (d *desk) gone(who string) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	for k, c := range d.wait {
+		if who == "" || k.who == who {
+			delete(d.wait, k)
+			close(c)
+		}
+	}
+}
+
 // tell says once per person and folder that something was taken.
 func (d *desk) tell(who, dir string) {
 	k := who + "\x00" + dir
@@ -95,7 +107,10 @@ func (d *desk) ask(ctx context.Context, who string, m Msg, send func(Msg) bool) 
 	t := time.NewTimer(45 * time.Second)
 	defer t.Stop()
 	select {
-	case r := <-c:
+	case r, ok := <-c:
+		if !ok {
+			return m, ErrSilent
+		}
 		if r.Err != "" {
 			return r, stash.ErrNone
 		}

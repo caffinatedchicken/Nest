@@ -103,6 +103,7 @@ func (g *Guest) listen() {
 		g.mesh.close()
 		g.l.close()
 		g.desk.shares.Close()
+		g.desk.gone("")
 		g.mu.Lock()
 		g.closed = true
 		close(g.In)

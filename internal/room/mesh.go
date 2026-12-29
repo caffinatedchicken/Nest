@@ -101,6 +101,9 @@ func (s *mesh) add(p Person, call bool) {
 	}
 	if old := s.peers[p.ID]; old != nil {
 		old.pipe.Close()
+		if s.desk != nil {
+			s.desk.gone(old.Name)
+		}
 	}
 	before, seen := s.known[p.ID]
 	s.known[p.ID] = p.FP
@@ -171,6 +174,9 @@ func (s *mesh) drop(id string) {
 	if p := s.peers[id]; p != nil {
 		p.pipe.Close()
 		delete(s.peers, id)
+		if s.desk != nil {
+			s.desk.gone(p.Name)
+		}
 	}
 }
 

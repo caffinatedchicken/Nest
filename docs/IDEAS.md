@@ -43,6 +43,19 @@ Codex's point: twenty seconds without a line must not make three people think th
 
 **Something neither of us had said:** to be reachable, a possible new host must give the others its VPN address and port *beforehand*. So only those who say yes to it can be next, and the program must tell them what it shows.
 
+## The window
+
+The owner's sketch (2026-12-29), with a piece of CluckingFiles in it:
+
+```
+[ files ]          [ main window ]             [ music, video, whatever ]
+  *.*                chat n stuff n what ever    abba on pan flute - argh! (live)
+```
+
+- A real Windows window with three panes. The terminal stays, for servers and for those who like it.
+- The engine is the same: `internal/room` does not know what a screen is.
+- **Play without taking home.** Files are already fetched piece by piece from anywhere in the file, so a player can ask for the piece it needs, and nothing lands on the disk. First step: `/play NO` gives a player on the same computer an address that only works from there, and only until the nest is gone.
+
 ## The guestbook
 
 *A nest must be able to die without the friendship doing so.* A small sealed file you may choose to take home.

@@ -434,6 +434,7 @@ func (h *Host) stay(k *key, l *link, hello Msg, back bool) {
 		k.guest = nil
 	}
 	h.mu.Unlock()
+	h.desk.gone(k.name)
 	if left {
 		h.others(k, Msg{T: "part", From: who, To: k.id})
 		h.tell(Event{Kind: "part", Who: who})

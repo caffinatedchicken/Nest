@@ -118,7 +118,7 @@ func half(t *testing.T, b *Guest, stop func(func()), name string) {
 	dst := t.TempDir()
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	did := false
+	did, start := false, time.Now()
 	_, err := b.Shelf().Yoink(ctx, "anna", "s/big.bin", dst, func(p Progress) {
 		if p.Got > 1<<20 && !did {
 			did = true
@@ -127,6 +127,9 @@ func half(t *testing.T, b *Guest, stop func(func()), name string) {
 	})
 	if err == nil {
 		t.Fatal(name, ": finished anyway")
+	}
+	if d := time.Since(start); d > 20*time.Second {
+		t.Fatal(name, ": hung for", d)
 	}
 	if es, _ := os.ReadDir(dst); len(es) != 0 {
 		t.Fatal(name, ": left", es)
