@@ -4,7 +4,7 @@
 
 *Dansk: En krypteret legeplads for folk, der kender hinanden. Programmet taler dansk.*
 
-> **0.4.0.** Rooms, keys, the door, chat, whispers, shared folders, search and play. Made for friends and family. **Nobody outside the project has reviewed the security, so do not trust it with anything dangerous.**
+> **0.5.0.** Rooms, keys, the door, chat, whispers, shared folders, search, play and the BAWKOGRAF. Made for friends and family. **Nobody outside the project has reviewed the security, so do not trust it with anything dangerous.**
 
 ## An evening
 
@@ -31,6 +31,12 @@ yoink @lars/music/tyske kirke slagere - vol.4 (flac)
 **Search** runs on each person's own computer; nobody sends out a list of everything they have.
 
 **Play** gives mpv or VLC an address that works only on your computer, for that one file, until you stop or the nest is gone. nest writes nothing, but a player may keep a cache or history of its own. Playlists cannot be played, because they could send the player out on the internet past your VPN.
+
+## The BAWKOGRAF
+
+`/bawkograf 3` shows a film to everybody at the same time. The others type `/join`; nothing opens by itself. Only the picture, no frame, no desktop.
+
+Everybody's own [mpv](https://mpv.io) fetches the file, so the quality is the file's own. Space stops and starts it for all, the arrow keys jump for all, `q` walks out. Whoever comes late lands in the right place. Whoever has a slow line catches up without stopping the others. It is not screen sharing: only a film somebody shares in the nest.
 
 Too geeky? `/settings geek off`, or start with `nest -plain`.
 

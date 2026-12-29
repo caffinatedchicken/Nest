@@ -69,6 +69,7 @@ type Event struct {
 	Text string
 	Same bool // the key is the one they had before
 	K    *Knock
+	M    Msg // for the cinema
 }
 
 // Host is an open nest.
@@ -413,6 +414,8 @@ func (h *Host) stay(k *key, l *link, hello Msg, back bool) {
 			if t := Clean(m.Text, maxText); t != "" {
 				h.tell(Event{Kind: m.T, Who: k.name, Text: t})
 			}
+		case "show", "seat", "beat", "end":
+			h.tell(Event{Kind: m.T, Who: k.name, M: m})
 		case "shares":
 			h.tell(Event{Kind: "shares", Who: k.name, Text: Clean(m.Text, 32)})
 		case "who":
@@ -628,7 +631,7 @@ func (h *Host) People() (n []string) {
 
 // Shelf is for sharing and yoinking.
 func (h *Host) Shelf() *Shelf {
-	return &Shelf{desk: h.desk,
+	return &Shelf{desk: h.desk, me: func() string { return h.name },
 		canon: func(n string) string {
 			h.mu.Lock()
 			defer h.mu.Unlock()

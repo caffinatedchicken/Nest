@@ -47,7 +47,7 @@ func (d *desk) take(from string, m Msg, reply func(Msg)) bool {
 		var err error
 		if r.Data, r.Size, r.Mod, err = d.shares.Read(m.Text, m.Off); err != nil {
 			r.Err = "none"
-		} else if m.Off == 0 {
+		} else if m.Off == 0 && from != "" {
 			d.tell(from, path.Dir(m.Text))
 		}
 		reply(r)
@@ -149,6 +149,39 @@ type Shelf struct {
 	send  func(name string, m Msg) bool
 	canon func(name string) string
 	all   func(Msg)
+	me    func() string
+}
+
+// Me is this person's own name.
+func (s *Shelf) Me() string { return s.me() }
+
+// Tell sends something to everybody else.
+func (s *Shelf) Tell(m Msg) { s.all(m) }
+
+// name gives a name as the nest writes it, one's own included.
+func (s *Shelf) name(n string) string {
+	if strings.EqualFold(n, s.me()) {
+		return s.me()
+	}
+	return s.canon(n)
+}
+
+// ask puts a question to somebody, or to one's own shelves.
+func (s *Shelf) ask(ctx context.Context, name string, m Msg) (Msg, error) {
+	if name != s.me() {
+		return s.desk.ask(ctx, name, m, func(m Msg) bool { return s.send(name, m) })
+	}
+	c := make(chan Msg, 1)
+	s.desk.take("", m, func(r Msg) { c <- r })
+	select {
+	case r := <-c:
+		if r.Err != "" {
+			return r, stash.ErrNone
+		}
+		return r, nil
+	case <-ctx.Done():
+		return m, ctx.Err()
+	}
 }
 
 // Share shows a folder to everybody.
@@ -174,12 +207,12 @@ func Split(s string) (name, p string) {
 
 // Look lists a folder at somebody's place.
 func (s *Shelf) Look(ctx context.Context, name, p string) ([]stash.Item, error) {
-	if name = s.canon(name); name == "" {
+	if name = s.name(name); name == "" {
 		return nil, ErrNoSuch
 	}
 	var all []stash.Item
 	for len(all) < 20000 {
-		r, err := s.desk.ask(ctx, name, Msg{T: "look", Text: p, Off: int64(len(all))}, func(m Msg) bool { return s.send(name, m) })
+		r, err := s.ask(ctx, name, Msg{T: "look", Text: p, Off: int64(len(all))})
 		if err != nil {
 			return nil, err
 		}
@@ -227,7 +260,7 @@ const (
 // Yoink brings a file or a whole folder home to dir, and returns where it
 // ended up. Half files are thrown away; whole ones are kept.
 func (s *Shelf) Yoink(ctx context.Context, name, p, dir string, tell func(Progress)) (string, error) {
-	if name = s.canon(name); name == "" {
+	if name = s.name(name); name == "" {
 		return "", ErrNoSuch
 	}
 	up, base := path.Split(p)
@@ -328,8 +361,7 @@ func (s *Shelf) walk(ctx context.Context, name, p, rel string, depth int, out *[
 // fetch pulls one file in pieces. Only a window's worth is on its way at a
 // time, so the postman never carries more than he can hold.
 func (s *Shelf) fetch(ctx context.Context, name string, w wanted, got func(int64)) (string, error) {
-	send := func(m Msg) bool { return s.send(name, m) }
-	first, err := s.desk.ask(ctx, name, Msg{T: "get", Text: w.from}, send)
+	first, err := s.ask(ctx, name, Msg{T: "get", Text: w.from})
 	if err != nil {
 		return "", err
 	}
@@ -375,7 +407,7 @@ func (s *Shelf) fetch(ctx context.Context, name string, w wanted, got func(int64
 				if stop {
 					return
 				}
-				r, err := s.desk.ask(ctx, name, Msg{T: "get", Text: w.from, Off: off}, send)
+				r, err := s.ask(ctx, name, Msg{T: "get", Text: w.from, Off: off})
 				if err != nil {
 					fail(err)
 					return

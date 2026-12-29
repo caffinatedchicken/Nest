@@ -25,26 +25,28 @@ import (
 	"golang.org/x/term"
 )
 
-const version = "0.4.0"
+const version = "0.5.0"
 
 const (
 	dim, bold, green, yellow, red, cyan, pink, off = "\x1b[90m", "\x1b[1m", "\x1b[32m", "\x1b[33m", "\x1b[31m", "\x1b[36m", "\x1b[35m", "\x1b[0m"
 )
 
 type app struct {
-	mu     sync.Mutex
-	plain  atomic.Bool // no Grog
-	home   string      // where yoinked things land
-	items  []string    // the last list, so a number is enough
-	cancel func()      // stops a yoink
-	idle   chan struct{}
-	stage  *player.Stage // what is playing
-	player string        // chosen by the user
-	last   func()        // what to say if the window is closed
-	t      *term.Terminal
-	w      words
-	road   road.Road
-	shelf  *room.Shelf // the host's own
+	mu      sync.Mutex
+	plain   atomic.Bool // no Grog
+	home    string      // where yoinked things land
+	items   []string    // the last list, so a number is enough
+	cancel  func()      // stops a yoink
+	idle    chan struct{}
+	stage   *player.Stage // what is playing
+	player  string        // chosen by the user
+	show    *show         // the film we are sitting in
+	invited *show         // the film we were told about
+	last    func()        // what to say if the window is closed
+	t       *term.Terminal
+	w       words
+	road    road.Road
+	shelf   *room.Shelf // the host's own
 }
 
 type stdio struct {
@@ -339,10 +341,10 @@ func (a *app) pause(lines chan string, quit chan error) error {
 
 // talk runs one connection. end = nothing more to come back to.
 func (a *app) talk(g *room.Guest, lines chan string, quit chan error, been *bool, misses *int) (end bool, err error) {
-	leave := func() { a.curtain(); a.halt(); g.Leave() }
+	shelf := g.Shelf()
+	leave := func() { a.leaveShow(shelf, true); a.curtain(); a.halt(); g.Leave() }
 	defer leave()
 	a.goodbye(leave)
-	shelf := g.Shelf()
 	me, waiting := "", !*been
 	for {
 		select {
@@ -401,8 +403,13 @@ func (a *app) talk(g *room.Guest, lines chan string, quit chan error, been *bool
 				a.chat(m.T, m.From, m.Text)
 			case "took", "shares":
 				a.say(dim, m.T, m.From, m.Text)
+			case "show", "seat", "beat", "end":
+				a.heard(shelf, m.From, m)
 			case "join", "part":
 				a.say(dim, m.T, m.From)
+				if m.T == "join" {
+					a.announce(shelf)
+				}
 			case "word":
 				a.say(yellow, "wrong")
 				return true, nil
@@ -461,9 +468,9 @@ func (a *app) host() error {
 	a.t.SetPrompt(green + h.Name + "> " + off)
 	a.say(green, "in", nest.Me())
 	a.say(green, "ready")
-	poof := func() { a.curtain(); a.halt(); nest.Poof() }
-	a.goodbye(poof)
 	a.shelf = nest.Shelf()
+	poof := func() { a.leaveShow(a.shelf, true); a.curtain(); a.halt(); nest.Poof() }
+	a.goodbye(poof)
 	a.say(dim, "fw")
 	a.say(yellow, "see")
 	for {
@@ -577,8 +584,13 @@ func (a *app) event(e room.Event) {
 		a.say(red, "hbad", e.Who)
 	case "took", "shares":
 		a.say(dim, e.Kind, e.Who, e.Text)
+	case "show", "seat", "beat", "end":
+		a.heard(a.shelf, e.Who, e.M)
 	case "join", "back", "part":
 		a.say(dim, e.Kind, e.Who)
+		if e.Kind != "part" {
+			a.announce(a.shelf)
+		}
 		if e.Kind == "back" && !e.Same {
 			name, _, _ := strings.Cut(e.Who, "@")
 			a.say(red, "newkey", name, e.Text)

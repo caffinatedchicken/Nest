@@ -11,10 +11,10 @@ import (
 
 // Search asks one person for names with these words in them.
 func (s *Shelf) Search(ctx context.Context, name, query string) (items []stash.Item, more bool, err error) {
-	if name = s.canon(name); name == "" {
+	if name = s.name(name); name == "" {
 		return nil, false, ErrNoSuch
 	}
-	r, err := s.desk.ask(ctx, name, Msg{T: "find", Text: Clean(query, 200)}, func(m Msg) bool { return s.send(name, m) })
+	r, err := s.ask(ctx, name, Msg{T: "find", Text: Clean(query, 200)})
 	if err != nil {
 		return nil, false, err
 	}
@@ -44,7 +44,7 @@ type Remote struct {
 
 // Open looks at a file.
 func (s *Shelf) Open(ctx context.Context, name, p string) (*Remote, error) {
-	if name = s.canon(name); name == "" {
+	if name = s.name(name); name == "" {
 		return nil, ErrNoSuch
 	}
 	r := &Remote{Name: name, Path: p, s: s}
@@ -60,7 +60,7 @@ func (s *Shelf) Open(ctx context.Context, name, p string) (*Remote, error) {
 }
 
 func (r *Remote) piece(ctx context.Context, off int64) (Msg, error) {
-	return r.s.desk.ask(ctx, r.Name, Msg{T: "get", Text: r.Path, Off: off}, func(m Msg) bool { return r.s.send(r.Name, m) })
+	return r.s.ask(ctx, r.Name, Msg{T: "get", Text: r.Path, Off: off})
 }
 
 // Reader reads from anywhere in the file and asks a little ahead, so a film

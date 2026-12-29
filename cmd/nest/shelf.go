@@ -43,11 +43,16 @@ func (a *app) files(s string, sh *room.Shelf, people func() []string) bool {
 		go a.search(rest, sh, people())
 	case cmd == "/spil" || cmd == "/play":
 		go a.play(rest, sh)
+	case cmd == "/bawkograf" || cmd == "/biograf" || cmd == "/biobawk" || cmd == "/cinema":
+		go a.cinema(rest, sh)
+	case cmd == "/med" || cmd == "/join":
+		go a.join(sh)
 	case cmd == "/spiller" || cmd == "/player":
 		a.setPlayer(rest)
 	case cmd == "/stop":
 		a.halt()
 		a.curtain()
+		a.leaveShow(sh, false)
 	case cmd == "/til" || cmd == "/to":
 		if rest = unquote(rest); rest != "" {
 			if p, err := filepath.Abs(rest); err == nil {

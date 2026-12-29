@@ -159,6 +159,9 @@ func (s *mesh) run(p *peer, call bool) {
 		switch m.T {
 		case "shares":
 			s.deliver(Msg{T: "shares", From: p.Name, Text: Clean(m.Text, 32)})
+		case "show", "seat", "beat", "end":
+			m.From = p.Name
+			s.deliver(m)
 		case "say", "me", "whisper":
 			// The name comes from the checked key, never from the message.
 			if t := Clean(m.Text, maxText); t != "" {

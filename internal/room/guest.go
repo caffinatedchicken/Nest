@@ -30,6 +30,7 @@ type Guest struct {
 	door [16]byte
 	host string // the host's name, first in the list
 	desk *desk
+	me   string // our own name, as we were let in
 
 	mu     sync.RWMutex
 	closed bool
@@ -133,6 +134,7 @@ func (g *Guest) listen() {
 		case "open":
 			g.l.send(Msg{T: "ready"})
 		case "in":
+			g.me = m.Name
 			if len(m.List) > 0 {
 				g.host, _, _ = strings.Cut(m.List[0], "@")
 			}
@@ -148,7 +150,7 @@ func (g *Guest) listen() {
 			}
 		case "part":
 			g.mesh.drop(m.To)
-		case "say", "me", "whisper", "shares":
+		case "say", "me", "whisper", "shares", "show", "seat", "beat", "end":
 			// On this line only the host's own words come. Anything the host
 			// says in another name is still shown as the host's.
 			m.From = g.host
@@ -225,7 +227,7 @@ func (g *Guest) People() []string {
 
 // Shelf is for sharing and yoinking.
 func (g *Guest) Shelf() *Shelf {
-	return &Shelf{desk: g.desk,
+	return &Shelf{desk: g.desk, me: func() string { return g.me },
 		canon: func(n string) string {
 			if strings.EqualFold(n, g.host) {
 				return g.host

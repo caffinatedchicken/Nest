@@ -70,6 +70,10 @@ The owner's sketch (2026-12-29), with a piece of CluckingFiles in it:
 - The engine is the same: `internal/room` does not know what a screen is.
 - **Play without taking home.** Files are already fetched piece by piece from anywhere in the file, so a player can ask for the piece it needs, and nothing lands on the disk. **There in 0.4.0:** `/play NO` gives a player on the same computer an address that only works from there, and only until the nest is gone.
 
+## The BAWKOGRAF
+
+**There in 0.5.0.** The owner's idea and name. Not screen sharing, on purpose: a screen tells on you, a film does not. There is no projectionist; the hall agrees on one beat (where the film is, and whether it stands still), and the newest wins.
+
 ## The guestbook
 
 *A nest must be able to die without the friendship doing so.* A small sealed file you may choose to take home.
