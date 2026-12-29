@@ -19,12 +19,13 @@ import (
 	"time"
 
 	"github.com/caffinatedchicken/nest/internal/invite"
+	"github.com/caffinatedchicken/nest/internal/player"
 	"github.com/caffinatedchicken/nest/internal/road"
 	"github.com/caffinatedchicken/nest/internal/room"
 	"golang.org/x/term"
 )
 
-const version = "0.3.0"
+const version = "0.4.0"
 
 const (
 	dim, bold, green, yellow, red, cyan, pink, off = "\x1b[90m", "\x1b[1m", "\x1b[32m", "\x1b[33m", "\x1b[31m", "\x1b[36m", "\x1b[35m", "\x1b[0m"
@@ -37,7 +38,9 @@ type app struct {
 	items  []string    // the last list, so a number is enough
 	cancel func()      // stops a yoink
 	idle   chan struct{}
-	last   func() // what to say if the window is closed
+	stage  *player.Stage // what is playing
+	player string        // chosen by the user
+	last   func()        // what to say if the window is closed
 	t      *term.Terminal
 	w      words
 	road   road.Road
@@ -97,6 +100,7 @@ func main() {
 	open := flag.Bool("uden-vpn", false, "no VPN: others see this machine's real address (for test servers)")
 	inEnglish := flag.Bool("en", false, "English")
 	inDanish := flag.Bool("da", false, "dansk")
+	play := flag.String("player", "", "path of a media player / sti til en afspiller")
 	plain := flag.Bool("plain", false, "no geekery / uden nørderi")
 	flag.Parse()
 	console()
@@ -113,6 +117,7 @@ func main() {
 	defer term.Restore(fd, old)
 	a := &app{t: term.NewTerminal(stdio{os.Stdin, os.Stdout}, ""), w: en}
 	a.plain.Store(*plain)
+	a.player = *play
 	if (danish() || *inDanish) && !*inEnglish {
 		a.w = da
 	}
@@ -334,7 +339,7 @@ func (a *app) pause(lines chan string, quit chan error) error {
 
 // talk runs one connection. end = nothing more to come back to.
 func (a *app) talk(g *room.Guest, lines chan string, quit chan error, been *bool, misses *int) (end bool, err error) {
-	leave := func() { a.halt(); g.Leave() }
+	leave := func() { a.curtain(); a.halt(); g.Leave() }
 	defer leave()
 	a.goodbye(leave)
 	shelf := g.Shelf()
@@ -456,7 +461,7 @@ func (a *app) host() error {
 	a.t.SetPrompt(green + h.Name + "> " + off)
 	a.say(green, "in", nest.Me())
 	a.say(green, "ready")
-	poof := func() { a.halt(); nest.Poof() }
+	poof := func() { a.curtain(); a.halt(); nest.Poof() }
 	a.goodbye(poof)
 	a.shelf = nest.Shelf()
 	a.say(dim, "fw")

@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 	"unicode/utf8"
 )
 
@@ -240,4 +241,89 @@ func (s *Shares) Close() {
 		r.Close()
 		delete(s.roots, n)
 	}
+}
+
+const (
+	MaxFound = 200
+	maxSeen  = 300_000
+	maxDeep  = 25
+)
+
+// Find looks for names with all the words in them. A word may be in the
+// folder names above, but at least one must be in the name itself, so a
+// folder called badeand gives the folder and not a thousand lines. The
+// answer has paths instead of names. more = there was more than could be told.
+func (s *Shares) Find(query string, limit time.Duration) (out []Item, more bool) {
+	words := strings.Fields(strings.ToLower(query))
+	if len(words) == 0 {
+		return nil, false
+	}
+	end, seen := time.Now().Add(limit), 0
+	s.mu.Lock()
+	var names []string
+	for n := range s.roots {
+		names = append(names, n)
+	}
+	s.mu.Unlock()
+	sort.Strings(names)
+	var walk func(p string, deep int) bool
+	walk = func(p string, deep int) bool {
+		r, rest, err := s.find(p)
+		if err != nil || deep > maxDeep {
+			return true
+		}
+		f, err := r.Open(rest)
+		if err != nil {
+			return true
+		}
+		es, _ := f.ReadDir(-1)
+		f.Close()
+		sort.Slice(es, func(i, j int) bool { return es[i].Name() < es[j].Name() })
+		for _, e := range es {
+			if seen++; seen > maxSeen || (seen%256 == 0 && time.Now().After(end)) {
+				more = true
+				return false
+			}
+			if !s.shown(e.Name()) || !(e.IsDir() || e.Type().IsRegular()) {
+				continue
+			}
+			full := p + "/" + e.Name()
+			if hit(full, e.Name(), words) {
+				if len(out) >= MaxFound {
+					more = true
+					return false
+				}
+				it := Item{Name: full, Dir: e.IsDir()}
+				if fi, err := e.Info(); err == nil && !it.Dir {
+					it.Size = fi.Size()
+				}
+				out = append(out, it)
+			}
+			if e.IsDir() && !walk(full, deep+1) {
+				return false
+			}
+		}
+		return true
+	}
+	for _, n := range names {
+		if hit(n, n, words) {
+			out = append(out, Item{Name: n, Dir: true})
+		}
+		if !walk(n, 0) {
+			break
+		}
+	}
+	return out, more
+}
+
+func hit(full, name string, words []string) bool {
+	full, name = strings.ToLower(full), strings.ToLower(name)
+	own := false
+	for _, w := range words {
+		if !strings.Contains(full, w) {
+			return false
+		}
+		own = own || strings.Contains(name, w)
+	}
+	return own
 }

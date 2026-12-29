@@ -64,10 +64,11 @@ The owner's sketch (2026-12-29), with a piece of CluckingFiles in it:
 ▸ mette
 ```
 
+- One search field above the tree. `/search` does the asking already, since 0.4.0.
 - A branch is fetched when it is opened, never before. Open branches stay open for the evening. Somebody who leaves takes their branch along.
 - A real Windows window with three panes. The terminal stays, for servers and for those who like it.
 - The engine is the same: `internal/room` does not know what a screen is.
-- **Play without taking home.** Files are already fetched piece by piece from anywhere in the file, so a player can ask for the piece it needs, and nothing lands on the disk. First step: `/play NO` gives a player on the same computer an address that only works from there, and only until the nest is gone.
+- **Play without taking home.** Files are already fetched piece by piece from anywhere in the file, so a player can ask for the piece it needs, and nothing lands on the disk. **There in 0.4.0:** `/play NO` gives a player on the same computer an address that only works from there, and only until the nest is gone.
 
 ## The guestbook
 

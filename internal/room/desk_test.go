@@ -3,6 +3,7 @@ package room
 import (
 	"bytes"
 	"context"
+	"io"
 	"math/rand/v2"
 	"os"
 	"path/filepath"
@@ -154,5 +155,72 @@ func TestFileChangesOnTheWay(t *testing.T) {
 	})
 	if err != ErrChanged {
 		t.Fatal(err)
+	}
+}
+
+func TestSearch(t *testing.T) {
+	r := open(t)
+	a, _ := r.letIn("A", "anna", "pizza")
+	b, _ := r.letIn("B", "bent", "pizza")
+	next(t, a, "join")
+	src := t.TempDir()
+	t.Cleanup(func() { a.desk.shares.Close() })
+	for _, p := range []string{"Badeand i vinterdragt.mkv", "film/gul badeand.mp4", "film/kælke.mkv", "badeand/hemmelig plan.txt", ".badeand/skjult", "musik/min BADEAND er væk.flac"} {
+		put(t, filepath.Join(src, p), []byte("rap"))
+	}
+	a.Shelf().Share(src, "stuff")
+	names := func(q string) string {
+		l, more, err := b.Shelf().Search(context.Background(), "anna", q)
+		if err != nil || more {
+			t.Fatal(q, err, more)
+		}
+		var s []string
+		for _, i := range l {
+			s = append(s, i.Name)
+		}
+		return strings.Join(s, "|")
+	}
+	if got, want := names("badeand"), "stuff/Badeand i vinterdragt.mkv|stuff/badeand|stuff/film/gul badeand.mp4|stuff/musik/min BADEAND er væk.flac"; got != want {
+		t.Fatal(got)
+	}
+	for q, want := range map[string]string{"film badeand": "stuff/film/gul badeand.mp4", "KÆLKE": "stuff/film/kælke.mkv", "skjult": "", "..": "", "badeand plan": "stuff/badeand/hemmelig plan.txt"} {
+		if got := names(q); got != want {
+			t.Errorf("%s: %s", q, got)
+		}
+	}
+}
+
+func TestPlayFromFar(t *testing.T) {
+	r := open(t)
+	a, _ := r.letIn("A", "anna", "pizza")
+	src := t.TempDir()
+	t.Cleanup(func() { a.desk.shares.Close() })
+	film := noise(9<<20 + 77)
+	put(t, filepath.Join(src, "f.mkv"), film)
+	a.Shelf().Share(src, "s")
+	r.event("shares")
+	f, err := r.h.Shelf().Open(context.Background(), "ANNA", "s/f.mkv")
+	if err != nil || f.Size != int64(len(film)) {
+		t.Fatal(err)
+	}
+	d := f.Reader(context.Background())
+	if b, err := io.ReadAll(d); err != nil || !bytes.Equal(b, film) {
+		t.Fatal(len(b), err)
+	}
+	for _, off := range []int64{5_000_001, 3, int64(len(film)) - 10, 4_000_000, 0} { // jumping around as players do
+		if _, err := d.Seek(off, io.SeekStart); err != nil {
+			t.Fatal(err)
+		}
+		b := make([]byte, 200_000)
+		n, _ := io.ReadFull(d, b)
+		if !bytes.Equal(b[:n], film[off:off+int64(n)]) || n < 10 {
+			t.Fatal("wrong piece at", off)
+		}
+	}
+	a.l.c.Close()
+	d.Seek(6_000_000, io.SeekStart)
+	start := time.Now()
+	if _, err := io.ReadAll(d); err == nil || time.Since(start) > 10*time.Second {
+		t.Fatal("the film went on without its owner:", err, time.Since(start))
 	}
 }

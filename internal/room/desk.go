@@ -20,6 +20,7 @@ type desk struct {
 	n      uint32
 	wait   map[ask]chan Msg
 	told   map[string]bool
+	hunts  chan struct{} // searches at a time
 }
 
 type ask struct {
@@ -28,7 +29,7 @@ type ask struct {
 }
 
 func newDesk(event func(name, what string)) *desk {
-	return &desk{shares: &stash.Shares{Plain: func(s string) bool { return Clean(s, 255) == s }}, event: event, wait: map[ask]chan Msg{}, told: map[string]bool{}}
+	return &desk{shares: &stash.Shares{Plain: func(s string) bool { return Clean(s, 255) == s }}, event: event, wait: map[ask]chan Msg{}, told: map[string]bool{}, hunts: make(chan struct{}, 2)}
 }
 
 // take handles a message if it is about files. from is the checked sender.
@@ -50,7 +51,25 @@ func (d *desk) take(from string, m Msg, reply func(Msg)) bool {
 			d.tell(from, path.Dir(m.Text))
 		}
 		reply(r)
-	case "list", "chunk":
+	case "find":
+		// Searching can take seconds, so chat goes on meanwhile.
+		select {
+		case d.hunts <- struct{}{}:
+			go func() {
+				defer func() { <-d.hunts }()
+				r := Msg{T: "found", Req: m.Req}
+				r.Items, r.More = d.shares.Find(Clean(m.Text, 200), 8*time.Second)
+				for n, i := 0, 0; i < len(r.Items); i++ { // keep it inside one message
+					if n += 2*len(r.Items[i].Name) + 60; n > maxHead/2 {
+						r.Items, r.More = r.Items[:i], true
+					}
+				}
+				reply(r)
+			}()
+		default:
+			reply(Msg{T: "found", Req: m.Req, More: true})
+		}
+	case "list", "chunk", "found":
 		d.mu.Lock()
 		c := d.wait[ask{from, m.Req}]
 		delete(d.wait, ask{from, m.Req})

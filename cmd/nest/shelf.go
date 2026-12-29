@@ -39,8 +39,15 @@ func (a *app) files(s string, sh *room.Shelf, people func() []string) bool {
 		go a.look(rest, sh, people())
 	case fetches(cmd):
 		a.fetch(rest, sh)
+	case cmd == "/søg" || cmd == "/soeg" || cmd == "/search" || cmd == "/find":
+		go a.search(rest, sh, people())
+	case cmd == "/spil" || cmd == "/play":
+		go a.play(rest, sh)
+	case cmd == "/spiller" || cmd == "/player":
+		a.setPlayer(rest)
 	case cmd == "/stop":
 		a.halt()
+		a.curtain()
 	case cmd == "/til" || cmd == "/to":
 		if rest = unquote(rest); rest != "" {
 			if p, err := filepath.Abs(rest); err == nil {
